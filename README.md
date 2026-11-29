@@ -28,6 +28,8 @@ Node.js 20.9 이상 필요 (검증: Node 26.13.1 / npm 11.20.0).
 | 실제 채점 | ✅ `submit_guess` RPC (로그인) / `preview_guess` (비로그인 체험) |
 | 실제 세계 지도 | ✅ Leaflet + OpenStreetMap 타일, 실패 시에도 핀 찍기 유지 |
 | 사진 업로드 `/upload` | ✅ EXIF GPS 자동 추출 → Canvas 재인코딩(EXIF 제거) → Storage 업로드 → `spots` insert |
+| 4지선다 자동 생성 | ✅ `lib/placePool.ts` 한/영 지명 177개 풀에서 오답 3개 + 무작위 순서, `🎲 보기 다시 뽑기`·`✏️ 보기 직접 수정` |
+| 정답 이름 자동 추천 | ✅ 지도 핀/EXIF GPS → `/api/reverse-geocode` (OpenStreetMap Nominatim 프록시, 무료·1초 간격·24시간 캐시) |
 | 랭킹 `/leaderboard` | ✅ 주간(`weekly_leaderboard`)·전체(`all_time_leaderboard`) 뷰 + 샘플 fallback |
 | DB 미설정/빈 상태 | ✅ 500 없이 샘플 문제·샘플 랭킹으로 동작 |
 
@@ -59,10 +61,11 @@ app/
     page.tsx        홈 피드
     play/[id]/      문제 풀이
     upload/ leaderboard/ profile/
+    api/reverse-geocode/  Nominatim 역지오코딩 프록시 (지명 자동 추천)
     layout.tsx      메타데이터 · PWA · 언어/인증 Provider · Leaflet CSS
     globals.css     Tailwind v4 테마 토큰
   components/     Header, BottomDock(광고+탭), ModeDemo, MapBoard, PlayClient, SpotCard, AuthProvider ...
-  lib/            supabase(클라이언트), db(조회·RPC·업로드), exif(GPS 파싱), image(EXIF 제거), i18n, geo, spots
+  lib/            supabase(클라이언트), db(조회·RPC·업로드), exif(GPS 파싱), image(EXIF 제거), placePool(4지선다 지명 풀), i18n, geo, spots
   public/         manifest.json, sw.js, 아이콘, 샘플 사진
   supabase/       schema.sql (표·뷰·함수·RLS·Storage 정책)
 ```
