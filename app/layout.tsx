@@ -40,6 +40,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
+      <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4403933447678778"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-dvh bg-[#e9eaf3] text-ink antialiased">
         <LangProvider>
           <AuthProvider>
