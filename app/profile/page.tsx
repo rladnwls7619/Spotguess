@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import ProfileLists from "@/components/ProfileLists";
 import { useAuth } from "@/components/AuthProvider";
 import { useLang } from "@/components/LangProvider";
 import { GlobeIcon, UserIcon } from "@/components/icons";
@@ -54,6 +55,7 @@ export default function ProfilePage() {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; key: DictKey } | null>(null);
 
   const [stats, setStats] = useState({ solved: 0, uploaded: 0 });
+  const [statsTick, setStatsTick] = useState(0);
   const [nicknameDraft, setNicknameDraft] = useState("");
   const [nicknameMessage, setNicknameMessage] = useState<{ kind: "ok" | "error"; key: DictKey } | null>(null);
 
@@ -73,7 +75,7 @@ export default function ProfilePage() {
     return () => {
       alive = false;
     };
-  }, [user]);
+  }, [user, statsTick]);
 
   useEffect(() => {
     setNicknameDraft(profile?.nickname ?? "");
@@ -197,6 +199,8 @@ export default function ProfilePage() {
                 </div>
               ))}
             </div>
+
+            <ProfileLists userId={user.id} onChanged={() => setStatsTick((tick) => tick + 1)} />
 
             <div className="mt-3 rounded-2xl bg-white p-3.5 ring-1 ring-line/70">
               <p className="text-[12.5px] font-bold text-ink">{t("profile.nicknameEdit")}</p>

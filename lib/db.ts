@@ -146,7 +146,8 @@ export type UserProfileRow = {
   level: string;
 };
 
-export async function fetchProfile(userId: string): Promise<UserProfileRow | null> {  const supabase = getSupabase();
+export async function fetchProfile(userId: string): Promise<UserProfileRow | null> {
+  const supabase = getSupabase();
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("profiles")
@@ -199,6 +200,190 @@ export async function fetchProfileStats(userId: string): Promise<{ solved: numbe
     solved: guesses.error ? 0 : guesses.count ?? 0,
     uploaded: spots.error ? 0 : spots.count ?? 0,
   };
+}
+
+/* ---------------------------------------------------------------------------
+ * 프로필 아카이브 — 내가 올린 사진 / 내가 푼 문제
+ *  - spots 는 공개 컬럼만 조회한다 (answer_* 는 GRANT 자체가 없음)
+ *  - guesses 는 RLS guesses_select_own 으로 본인 행만 내려온다
+ * ------------------------------------------------------------------------- */
+
+const MY_SPOT_COLUMNS =
+  "id,title_ko,title_en,teaser_ko,teaser_en,image_url,difficulty,play_count,created_at";
+
+function minutesAgoOf(created: string): number {
+  const ms = created ? Date.parse(created) : NaN;
+  return Number.isFinite(ms) ? Math.max(0, Math.floor((Date.now() - ms) / 60000)) : 0;
+}
+
+export type MySpot = {
+  id: string;
+  image: string;
+  title: Localized;
+  teaser: Localized;
+  difficulty: Difficulty;
+  playCount: number;
+  createdAt: string;
+  minutesAgo: number;
+};
+
+/** 내가 출제한 문제 목록 (최신순). 정답 컬럼은 절대 조회하지 않는다. */
+export async function fetchMySpots(userId: string): Promise<MySpot[]> {
+  const supabase = getSupabase();
+  if (!supabase || !isUuid(userId)) return [];
+
+  const { data, error } = await supabase
+    .from("spots")
+    .select(MY_SPOT_COLUMNS)
+    .eq("author_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error || !Array.isArray(data)) return [];
+
+  return (data as unknown as Row[])
+    .map((row) => {
+      const teaserKo = str(row, "teaser_ko");
+      const teaserEn = str(row, "teaser_en");
+      const titleKo = str(row, "title_ko") || teaserKo;
+      const titleEn = str(row, "title_en") || teaserEn || titleKo;
+      const created = str(row, "created_at");
+      return {
+        id: str(row, "id"),
+        image: str(row, "image_url"),
+        title: { ko: titleKo, en: titleEn },
+        teaser: { ko: teaserKo, en: teaserEn || teaserKo },
+        difficulty: normalizedDifficulty(str(row, "difficulty", "normal")),
+        playCount: num(row, "play_count"),
+        createdAt: created,
+        minutesAgo: minutesAgoOf(created),
+      };
+    })
+    .filter((spot) => spot.id && spot.image);
+}
+
+/** storage 공개 URL 에서 버킷 내부 경로만 뽑아낸다. 우리 버킷이 아니면 null. */
+function storagePathFromPublicUrl(imageUrl: string): string | null {
+  const marker = `/object/public/${SPOT_IMAGE_BUCKET}/`;
+  const at = imageUrl.indexOf(marker);
+  if (at < 0) return null;
+  const path = imageUrl.slice(at + marker.length).split("?")[0];
+  if (!path) return null;
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+export type DeleteSpotResult = { ok: boolean; error?: string; imageRemoved: boolean };
+
+/**
+ * 내가 올린 문제 삭제.
+ *  1) Storage 사진 삭제 시도 (실패해도 row 삭제는 계속)
+ *  2) spots row 삭제 — RLS spots_delete_own 이 남의 문제를 막는다
+ * 풀이 기록은 guesses 의 on delete cascade 로 함께 정리된다.
+ */
+export async function deleteMySpot(
+  spotId: string,
+  userId: string,
+  imageUrl?: string
+): Promise<DeleteSpotResult> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: "not_configured", imageRemoved: false };
+  if (!isUuid(spotId) || !isUuid(userId)) {
+    return { ok: false, error: "invalid_id", imageRemoved: false };
+  }
+
+  let imageRemoved = false;
+  const path = imageUrl ? storagePathFromPublicUrl(imageUrl) : null;
+  if (path) {
+    const { error: storageError } = await supabase.storage.from(SPOT_IMAGE_BUCKET).remove([path]);
+    imageRemoved = !storageError;
+  }
+
+  const { data, error } = await supabase
+    .from("spots")
+    .delete()
+    .eq("id", spotId)
+    .eq("author_id", userId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message, imageRemoved };
+  if (!data) return { ok: false, error: "not_deleted", imageRemoved };
+  return { ok: true, imageRemoved };
+}
+
+export type MyGuess = {
+  spotId: string;
+  image: string;
+  title: Localized;
+  mode: "choice" | "map";
+  score: number;
+  distanceKm: number | null;
+  isCorrect: boolean;
+  createdAt: string;
+  minutesAgo: number;
+};
+
+const GUESS_COLUMNS = "spot_id,mode,earned_score,distance_km,is_correct,created_at";
+
+/** 내가 푼 문제 목록 (최신순). guesses + spots 2차 조회로 합친다. */
+export async function fetchMyGuesses(userId: string): Promise<MyGuess[]> {
+  const supabase = getSupabase();
+  if (!supabase || !isUuid(userId)) return [];
+
+  const { data, error } = await supabase
+    .from("guesses")
+    .select(GUESS_COLUMNS)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error || !Array.isArray(data)) return [];
+
+  const rows = data as unknown as Row[];
+  const spotIds = Array.from(
+    new Set(rows.map((row) => str(row, "spot_id")).filter((id) => isUuid(id)))
+  );
+
+  const spots = new Map<string, { title: Localized; image: string }>();
+  for (let i = 0; i < spotIds.length; i += 40) {
+    const chunk = spotIds.slice(i, i + 40);
+    const { data: spotData, error: spotError } = await supabase
+      .from("spots")
+      .select("id,title_ko,title_en,teaser_ko,teaser_en,image_url")
+      .in("id", chunk);
+    if (spotError || !Array.isArray(spotData)) continue;
+    for (const raw of spotData as unknown as Row[]) {
+      const teaserKo = str(raw, "teaser_ko");
+      const titleKo = str(raw, "title_ko") || teaserKo;
+      spots.set(str(raw, "id"), {
+        title: { ko: titleKo, en: str(raw, "title_en") || str(raw, "teaser_en") || titleKo },
+        image: str(raw, "image_url"),
+      });
+    }
+  }
+
+  return rows
+    .map((row) => {
+      const spotId = str(row, "spot_id");
+      const spot = spots.get(spotId);
+      const created = str(row, "created_at");
+      const distance = row.distance_km;
+      return {
+        spotId,
+        image: spot?.image ?? "",
+        title: spot?.title ?? { ko: "", en: "" },
+        mode: str(row, "mode") === "map" ? ("map" as const) : ("choice" as const),
+        score: num(row, "earned_score"),
+        distanceKm:
+          typeof distance === "number" && Number.isFinite(distance) ? distance : null,
+        isCorrect: Boolean(row.is_correct),
+        createdAt: created,
+        minutesAgo: minutesAgoOf(created),
+      };
+    })
+    .filter((guess) => guess.spotId && guess.image);
 }
 
 export async function updateNickname(userId: string, nickname: string): Promise<{ ok: boolean; error?: string }> {
