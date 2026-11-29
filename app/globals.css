@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #3b2bd6;
+  --color-brand-600: #3223bb;
+  --color-brand-700: #271a96;
+  --color-brand-soft: #eeebff;
+  --color-accent: #b4e61f;
+  --color-ink: #14142b;
+  --color-ink-soft: #5b5c78;
+  --color-line: #e7e8f1;
+  --color-canvas: #f5f6fb;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
+    "Noto Sans KR", "Segoe UI", Roboto, "Malgun Gothic", "Helvetica Neue", Arial, sans-serif;
+
+  --radius-3xl: 1.5rem;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 한국어 줄바꿈을 단어 단위로 */
+* {
+  word-break: keep-all;
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
