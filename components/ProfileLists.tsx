@@ -276,7 +276,7 @@ export default function ProfileLists({
 
 function Thumb({ src, alt }: { src: string; alt: string }) {
   return (
-    <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-canvas">
+    <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-canvas">
       {src ? (
         <Image src={src} alt={alt} fill sizes="56px" className="object-cover" />
       ) : null}
