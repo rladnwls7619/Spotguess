@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { AuthProvider } from "@/components/AuthProvider";
 import { LangProvider } from "@/components/LangProvider";
 import ServiceWorker from "@/components/ServiceWorker";
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -40,9 +42,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="ko">
       <body className="min-h-dvh bg-[#e9eaf3] text-ink antialiased">
         <LangProvider>
-          <div className="relative mx-auto min-h-dvh w-full max-w-[480px] bg-canvas shadow-[0_0_60px_rgba(20,20,43,0.10)]">
-            {children}
-          </div>
+          <AuthProvider>
+            <div className="relative mx-auto min-h-dvh w-full max-w-[480px] bg-canvas shadow-[0_0_60px_rgba(20,20,43,0.10)]">
+              {children}
+            </div>
+          </AuthProvider>
         </LangProvider>
         <ServiceWorker />
       </body>

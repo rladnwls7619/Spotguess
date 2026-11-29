@@ -1,18 +1,179 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import { useAuth } from "@/components/AuthProvider";
 import { useLang } from "@/components/LangProvider";
+import MapBoard from "@/components/MapBoard";
 import { CameraIcon, PinIcon, ShieldIcon, UploadIcon } from "@/components/icons";
+import type { LatLng } from "@/lib/geo";
+import type { DictKey } from "@/lib/i18n";
+import { readGpsFromFile } from "@/lib/exif";
+import { prepareJpeg } from "@/lib/image";
+import { insertSpot, uploadSpotImage } from "@/lib/db";
+import type { Difficulty } from "@/lib/spots";
+
+type ChoiceDraft = { ko: string; en: string };
+
+const WORLD_CENTER: LatLng = { lat: 20, lng: 10 };
+const EMPTY_CHOICES: ChoiceDraft[] = [
+  { ko: "", en: "" },
+  { ko: "", en: "" },
+  { ko: "", en: "" },
+  { ko: "", en: "" },
+];
+const LETTERS = ["A", "B", "C", "D"];
+
+function inputErrorKey(message: string, fallback: DictKey): DictKey {
+  const text = message.toLowerCase();
+  if (text.includes("bucket") || text.includes("not found")) return "upload.bucketMissing";
+  if (text.includes("permission") || text.includes("policy") || text.includes("unauthorized")) {
+    return "upload.storageDenied";
+  }
+  if (text.includes("does not exist") || text.includes("schema cache")) return "upload.tableMissing";
+  return fallback;
+}
 
 export default function UploadPage() {
   const { t } = useLang();
+  const router = useRouter();
+  const { configured, user, loading } = useAuth();
 
-  const steps = [
-    { Icon: CameraIcon, title: t("upload.step1"), desc: t("upload.step1Desc") },
-    { Icon: PinIcon, title: t("upload.step2"), desc: t("upload.step2Desc") },
-    { Icon: UploadIcon, title: t("upload.step3"), desc: t("upload.step3Desc") },
-  ];
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<{ blob: Blob; previewUrl: string } | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [gps, setGps] = useState<LatLng | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<"found" | "none" | "error" | null>(null);
+  const [picked, setPicked] = useState<LatLng | null>(null);
+
+  const [titleKo, setTitleKo] = useState("");
+  const [titleEn, setTitleEn] = useState("");
+  const [teaserKo, setTeaserKo] = useState("");
+  const [teaserEn, setTeaserEn] = useState("");
+  const [answerKo, setAnswerKo] = useState("");
+  const [answerEn, setAnswerEn] = useState("");
+  const [choices, setChoices] = useState<ChoiceDraft[]>(EMPTY_CHOICES);
+  const [correctIndex, setCorrectIndex] = useState(0);
+  const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; key: DictKey } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (photo) URL.revokeObjectURL(photo.previewUrl);
+    };
+  }, [photo]);
+
+  async function handleFile(file: File) {
+    setPreparing(true);
+    setMessage(null);
+    setGpsStatus(null);
+    try {
+      const point = await readGpsFromFile(file);
+      const prepared = await prepareJpeg(file);
+      const previewUrl = URL.createObjectURL(prepared.blob);
+      setPhoto((previous) => {
+        if (previous) URL.revokeObjectURL(previous.previewUrl);
+        return { blob: prepared.blob, previewUrl };
+      });
+      if (point) {
+        setGps(point);
+        setPicked(point);
+        setGpsStatus("found");
+      } else {
+        setGps(null);
+        setPicked(null);
+        setGpsStatus("none");
+      }
+    } catch {
+      setGpsStatus("error");
+      setMessage({ kind: "error", key: "upload.decodeFailed" });
+    } finally {
+      setPreparing(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function updateChoice(index: number, key: keyof ChoiceDraft, value: string) {
+    setChoices((previous) =>
+      previous.map((entry, i) => (i === index ? { ...entry, [key]: value } : entry))
+    );
+  }
+
+  async function handlePublish() {
+    if (!user) {
+      setMessage({ kind: "error", key: "upload.needLogin" });
+      return;
+    }
+    if (!photo) {
+      setMessage({ kind: "error", key: "upload.needPhoto" });
+      return;
+    }
+    if (!picked) {
+      setMessage({ kind: "error", key: "upload.needPin" });
+      return;
+    }
+    if (!titleKo.trim() || !teaserKo.trim()) {
+      setMessage({ kind: "error", key: "upload.needTitle" });
+      return;
+    }
+    if (!answerKo.trim()) {
+      setMessage({ kind: "error", key: "upload.needAnswerName" });
+      return;
+    }
+    if (choices.some((entry) => !entry.ko.trim())) {
+      setMessage({ kind: "error", key: "upload.needChoices" });
+      return;
+    }
+    if (!agreed) {
+      setMessage({ kind: "error", key: "upload.needPrivacy" });
+      return;
+    }
+
+    setBusy(true);
+    setMessage(null);
+
+    try {
+      const uploaded = await uploadSpotImage(user.id, photo.blob);
+      if ("error" in uploaded) {
+        setMessage({ kind: "error", key: inputErrorKey(uploaded.error, "upload.failed") });
+        return;
+      }
+
+      const created = await insertSpot({
+        authorId: user.id,
+        imageUrl: uploaded.publicUrl,
+        titleKo: titleKo.trim(),
+        titleEn: titleEn.trim() || titleKo.trim(),
+        teaserKo: teaserKo.trim(),
+        teaserEn: teaserEn.trim() || teaserKo.trim(),
+        answerNameKo: answerKo.trim(),
+        answerNameEn: answerEn.trim() || answerKo.trim(),
+        choices: choices.map((entry) => ({
+          ko: entry.ko.trim(),
+          en: entry.en.trim() || entry.ko.trim(),
+        })),
+        correctIndex,
+        difficulty,
+        answer: picked,
+      });
+
+      if ("error" in created) {
+        setMessage({ kind: "error", key: inputErrorKey(created.error, "upload.tableMissing") });
+        return;
+      }
+
+      router.push(`/play/${created.id}`);
+    } catch {
+      setMessage({ kind: "error", key: "upload.failed" });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -21,47 +182,298 @@ export default function UploadPage() {
         <h1 className="text-[20px] font-extrabold text-ink">{t("upload.title")}</h1>
         <p className="mt-1 text-[12.5px] text-ink-soft/80">{t("upload.sub")}</p>
 
-        <div className="mt-4 space-y-2.5">
-          {steps.map(({ Icon, title, desc }, i) => (
-            <div
-              key={title}
-              className="flex items-start gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-line/70"
+        {!configured ? (
+          <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-[12px] leading-relaxed text-amber-800">
+            {t("auth.notConfigured")}
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div className="mt-4 space-y-3">
+            <div className="h-44 animate-pulse rounded-3xl bg-white" />
+            <div className="h-24 animate-pulse rounded-3xl bg-white" />
+          </div>
+        ) : !user ? (
+          <div className="mt-4 rounded-3xl bg-white p-5 text-center ring-1 ring-line/70">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand">
+              <UploadIcon className="h-6 w-6" />
+            </span>
+            <p className="mt-3 text-[13.5px] font-bold text-ink">{t("upload.loginRequired")}</p>
+            <Link
+              href="/profile"
+              className="mt-3 inline-flex rounded-2xl bg-brand px-5 py-3 text-[13px] font-extrabold text-white"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[13.5px] font-bold text-ink">
-                  <span className="mr-1.5 text-[11px] font-extrabold text-brand">
-                    {String(i + 1).padStart(2, "0")}
+              {t("upload.loginCta")}
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {/* 1. 사진 */}
+            <section className="rounded-3xl bg-white p-3.5 ring-1 ring-line/70">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-ink">
+                <CameraIcon className="h-4 w-4 text-brand" />
+                {t("upload.step1")}
+              </p>
+
+              {photo ? (
+                <div className="mt-2">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl ring-1 ring-line/60">
+                    {/* blob 미리보기 */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo.previewUrl}
+                      alt={t("upload.step1")}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="mt-2 w-full rounded-xl border border-line bg-white py-2.5 text-[12px] font-bold text-ink-soft"
+                  >
+                    {t("upload.change")}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={preparing}
+                  className="mt-2 flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-brand/30 bg-brand-soft/40 py-8 text-brand disabled:opacity-60"
+                >
+                  <UploadIcon className="h-6 w-6" />
+                  <span className="text-[13px] font-extrabold">
+                    {preparing ? t("upload.reading") : t("upload.choose")}
                   </span>
-                  {title}
+                  <span className="text-[10.5px] font-semibold text-ink-soft/70">
+                    {t("upload.exifNote")}
+                  </span>
+                </button>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleFile(file);
+                }}
+              />
+
+              {gpsStatus === "found" ? (
+                <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[11.5px] font-semibold text-emerald-700">
+                  {t("upload.gpsFound")}
                 </p>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-soft/85">{desc}</p>
+              ) : gpsStatus === "none" ? (
+                <p className="mt-2 rounded-xl bg-canvas px-3 py-2 text-[11.5px] font-semibold text-ink-soft">
+                  {t("upload.gpsNone")}
+                </p>
+              ) : null}
+            </section>
+
+            {/* 2. 위치 */}
+            <section className="rounded-3xl bg-white p-3.5 ring-1 ring-line/70">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-ink">
+                  <PinIcon className="h-4 w-4 text-brand" />
+                  {t("upload.answerLocation")}
+                </p>
+                {picked ? (
+                  <button
+                    type="button"
+                    onClick={() => setPicked(null)}
+                    className="rounded-full bg-canvas px-2.5 py-1 text-[10.5px] font-bold text-ink-soft"
+                  >
+                    {t("map.reset")}
+                  </button>
+                ) : null}
               </div>
-            </div>
-          ))}
-        </div>
+              <MapBoard
+                picked={picked}
+                onPick={setPicked}
+                center={gps ?? WORLD_CENTER}
+                label={t("upload.answerLocation")}
+                className="mt-1.5 h-[220px] w-full"
+              />
+              <p className="mt-2 text-center text-[11px] text-ink-soft/80">{t("play.mapNote")}</p>
+            </section>
 
-        <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5">
-          <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-amber-800">
-            <ShieldIcon className="h-4 w-4" strokeWidth={2.2} />
-            {t("upload.warningTitle")}
-          </p>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-amber-800/85">
-            {t("upload.warning")}
-          </p>
-        </div>
+            {/* 3. 제목·힌트 */}
+            <section className="rounded-3xl bg-white p-3.5 ring-1 ring-line/70">
+              <p className="text-[12.5px] font-bold text-ink">{t("upload.titleLabel")}</p>
+              <div className="mt-2 space-y-2">
+                <input
+                  value={titleKo}
+                  onChange={(event) => setTitleKo(event.target.value)}
+                  maxLength={60}
+                  placeholder={t("upload.titleKo")}
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] font-semibold text-ink outline-none focus:border-brand"
+                />
+                <input
+                  value={titleEn}
+                  onChange={(event) => setTitleEn(event.target.value)}
+                  maxLength={80}
+                  placeholder={t("upload.titleEn")}
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] font-semibold text-ink outline-none focus:border-brand"
+                />
+              </div>
 
-        <button
-          type="button"
-          disabled
-          className="mt-4 w-full rounded-2xl bg-line py-3.5 text-[14px] font-extrabold text-ink-soft/70"
-        >
-          {t("upload.step1")} · {t("common.soon")}
-        </button>
+              <p className="mt-3 text-[12.5px] font-bold text-ink">{t("upload.hintLabel")}</p>
+              <div className="mt-2 space-y-2">
+                <input
+                  value={teaserKo}
+                  onChange={(event) => setTeaserKo(event.target.value)}
+                  maxLength={80}
+                  placeholder={t("upload.hintKo")}
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] font-semibold text-ink outline-none focus:border-brand"
+                />
+                <input
+                  value={teaserEn}
+                  onChange={(event) => setTeaserEn(event.target.value)}
+                  maxLength={120}
+                  placeholder={t("upload.hintEn")}
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] font-semibold text-ink outline-none focus:border-brand"
+                />
+                <p className="text-[10.5px] text-ink-soft/70">{t("upload.autoFill")}</p>
+              </div>
 
-        <p className="mt-2.5 text-center text-[11px] text-ink-soft/60">{t("upload.soon")}</p>
+              <p className="mt-3 text-[12.5px] font-bold text-ink">{t("upload.answerName")}</p>
+              <div className="mt-2 space-y-2">
+                <input
+                  value={answerKo}
+                  onChange={(event) => setAnswerKo(event.target.value)}
+                  maxLength={60}
+                  placeholder={t("upload.answerNameKo")}
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] font-semibold text-ink outline-none focus:border-brand"
+                />
+                <input
+                  value={answerEn}
+                  onChange={(event) => setAnswerEn(event.target.value)}
+                  maxLength={80}
+                  placeholder={t("upload.answerNameEn")}
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] font-semibold text-ink outline-none focus:border-brand"
+                />
+              </div>
+            </section>
+
+            {/* 4. 보기 */}
+            <section className="rounded-3xl bg-white p-3.5 ring-1 ring-line/70">
+              <p className="text-[12.5px] font-bold text-ink">{t("upload.choices")}</p>
+              <p className="mt-0.5 text-[10.5px] text-ink-soft/70">{t("upload.autoFill")}</p>
+              <div className="mt-2 space-y-2">
+                {choices.map((entry, index) => (
+                  <div
+                    key={index}
+                    className={`rounded-2xl border p-2.5 transition ${
+                      correctIndex === index ? "border-brand bg-brand-soft/50" : "border-line"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-[11px] font-bold text-ink-soft">
+                        <input
+                          type="radio"
+                          name="correct-choice"
+                          checked={correctIndex === index}
+                          onChange={() => setCorrectIndex(index)}
+                          className="h-3.5 w-3.5 accent-[#3B2BD6]"
+                        />
+                        <span
+                          className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-extrabold ${
+                            correctIndex === index ? "bg-brand text-white" : "bg-canvas text-ink-soft"
+                          }`}
+                        >
+                          {LETTERS[index]}
+                        </span>
+                        <span className={correctIndex === index ? "text-brand" : ""}>
+                          {correctIndex === index ? t("upload.answerMark") : t("upload.choice")}
+                        </span>
+                      </label>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                      <input
+                        value={entry.ko}
+                        onChange={(event) => updateChoice(index, "ko", event.target.value)}
+                        maxLength={50}
+                        placeholder={t("upload.choiceKo")}
+                        className="w-full rounded-lg border border-line bg-white px-2.5 py-2 text-[12px] font-semibold text-ink outline-none focus:border-brand"
+                      />
+                      <input
+                        value={entry.en}
+                        onChange={(event) => updateChoice(index, "en", event.target.value)}
+                        maxLength={70}
+                        placeholder={t("upload.choiceEn")}
+                        className="w-full rounded-lg border border-line bg-white px-2.5 py-2 text-[12px] font-semibold text-ink outline-none focus:border-brand"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <p className="mt-3 text-[12.5px] font-bold text-ink">{t("upload.difficulty")}</p>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {(["easy", "normal", "hard"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setDifficulty(value)}
+                    aria-pressed={difficulty === value}
+                    className={`rounded-xl border py-2 text-[11.5px] font-bold transition ${
+                      difficulty === value
+                        ? "border-brand bg-brand-soft text-brand"
+                        : "border-line bg-white text-ink-soft"
+                    }`}
+                  >
+                    {t(`diff.${value}`)}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 5. 확인 */}
+            <section className="rounded-3xl border border-amber-200 bg-amber-50 p-3.5">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-amber-800">
+                <ShieldIcon className="h-4 w-4" strokeWidth={2.2} />
+                {t("upload.warningTitle")}
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-amber-800/85">
+                {t("upload.warning")}
+              </p>
+              <label className="mt-2.5 flex items-start gap-2 text-[11.5px] font-semibold leading-relaxed text-amber-900">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(event) => setAgreed(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#3B2BD6]"
+                />
+                {t("upload.privacy")}
+              </label>
+            </section>
+
+            {message ? (
+              <p
+                className={`rounded-xl px-3 py-2.5 text-[11.5px] font-semibold leading-relaxed ${
+                  message.kind === "ok"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-rose-50 text-rose-600"
+                }`}
+              >
+                {t(message.key)}
+              </p>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => void handlePublish()}
+              disabled={busy || preparing || !configured}
+              className="w-full rounded-2xl bg-brand py-3.5 text-[14px] font-extrabold text-white shadow-lg shadow-brand/25 transition disabled:bg-line disabled:text-ink-soft/70 disabled:shadow-none active:scale-[0.99]"
+            >
+              {busy ? t("upload.uploading") : t("upload.publish")}
+            </button>
+            <p className="text-center text-[10.5px] text-ink-soft/60">{t("upload.exifNote")}</p>
+          </div>
+        )}
       </main>
       <BottomDock />
     </>

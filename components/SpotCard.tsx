@@ -18,7 +18,7 @@ export default function SpotCard({ spot, index }: { spot: Spot; index: number })
       <div className="relative aspect-[4/3] w-full overflow-hidden">
         <Image
           src={spot.image}
-          alt={spot.teaser[lang]}
+          alt={spot.title[lang] || spot.teaser[lang]}
           fill
           sizes="(max-width: 480px) 100vw, 480px"
           priority={index === 0}
@@ -27,7 +27,11 @@ export default function SpotCard({ spot, index }: { spot: Spot; index: number })
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
 
         <div className="absolute left-3 top-3 flex items-center gap-1.5">
-          {index === 1 ? (
+          {spot.source === "sample" ? (
+            <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-extrabold text-ink-soft">
+              {t("feed.sample")}
+            </span>
+          ) : index === 1 ? (
             <span className="flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-extrabold text-ink">
               <FlameIcon className="h-3 w-3" strokeWidth={2.2} />
               HOT
@@ -57,8 +61,9 @@ export default function SpotCard({ spot, index }: { spot: Spot; index: number })
           {spot.uploader.slice(0, 1)}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[14px] font-bold text-ink">{spot.teaser[lang]}</h3>
-          <p className="mt-0.5 truncate text-[11.5px] text-ink-soft/80">
+          <h3 className="truncate text-[14px] font-bold text-ink">{spot.title[lang]}</h3>
+          <p className="mt-0.5 truncate text-[11.5px] text-ink-soft/80">{spot.teaser[lang]}</p>
+          <p className="mt-0.5 truncate text-[10.5px] text-ink-soft/60">
             {t("feed.by", { name: spot.uploader })}
           </p>
         </div>

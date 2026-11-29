@@ -1,20 +1,63 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import { useAuth } from "@/components/AuthProvider";
 import { useLang } from "@/components/LangProvider";
 import { TrophyIcon } from "@/components/icons";
-import { weeklyLeaderboard } from "@/lib/spots";
+import { fetchLeaderboard } from "@/lib/db";
+import type { DictKey } from "@/lib/i18n";
+import { weeklyLeaderboard, type LeaderRow } from "@/lib/spots";
+
+function levelKey(level: string): DictKey {
+  if (level === "master") return "level.master";
+  if (level === "explorer") return "level.explorer";
+  return "level.traveler";
+}
 
 export default function LeaderboardPage() {
   const { t } = useLang();
+  const { user } = useAuth();
   const [tab, setTab] = useState<"weekly" | "all">("weekly");
-  const rows = weeklyLeaderboard.map((row) =>
-    tab === "all"
-      ? { ...row, score: Math.round(row.score * 4.3), solved: Math.round(row.solved * 4.1) }
-      : row
-  );
+  const [rows, setRows] = useState<LeaderRow[] | null>(null);
+  const [isSample, setIsSample] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setRows(null);
+
+    fetchLeaderboard(tab, user?.id)
+      .then((data) => {
+        if (!alive) return;
+        if (data && data.length > 0) {
+          setRows(data);
+          setIsSample(false);
+          return;
+        }
+        setRows(
+          weeklyLeaderboard.map((row) =>
+            tab === "all"
+              ? {
+                  ...row,
+                  score: Math.round(row.score * 4.3),
+                  solved: Math.round(row.solved * 4.1),
+                }
+              : row
+          )
+        );
+        setIsSample(true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setRows(weeklyLeaderboard);
+        setIsSample(true);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [tab, user?.id]);
 
   return (
     <>
@@ -53,42 +96,62 @@ export default function LeaderboardPage() {
             <span className="w-16 text-right">{t("rank.colScore")}</span>
             <span className="w-10 text-right">{t("rank.colSolved")}</span>
           </div>
-          <ul>
-            {rows.map((row) => (
-              <li
-                key={row.name}
-                className="flex items-center gap-3 border-b border-line/50 px-3.5 py-2.5 last:border-0"
-              >
-                <span
-                  className={`w-6 text-[12px] font-extrabold ${
-                    row.rank <= 3 ? "text-brand" : "text-ink-soft/60"
+
+          {rows === null ? (
+            <p className="px-3.5 py-6 text-center text-[12px] text-ink-soft/70">{t("rank.loading")}</p>
+          ) : rows.length === 0 ? (
+            <p className="px-3.5 py-6 text-center text-[12px] text-ink-soft/70">{t("rank.empty")}</p>
+          ) : (
+            <ul>
+              {rows.map((row) => (
+                <li
+                  key={`${row.rank}-${row.name}`}
+                  className={`flex items-center gap-3 border-b border-line/50 px-3.5 py-2.5 last:border-0 ${
+                    row.isMe ? "bg-brand-soft/60" : ""
                   }`}
                 >
-                  {row.rank}
-                </span>
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-extrabold uppercase text-brand">
-                    {row.name.slice(0, 1)}
+                  <span
+                    className={`w-6 text-[12px] font-extrabold ${
+                      row.rank <= 3 ? "text-brand" : "text-ink-soft/60"
+                    }`}
+                  >
+                    {row.rank}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12.5px] font-bold text-ink">
-                      {row.name}
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-extrabold uppercase text-brand">
+                      {row.name.slice(0, 1)}
                     </span>
-                    <span className="block text-[10px] text-ink-soft/70">{row.level}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12.5px] font-bold text-ink">
+                        {row.name}
+                        {row.isMe ? (
+                          <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+                            {t("rank.me")}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="block text-[10px] text-ink-soft/70">
+                        {t(levelKey(row.level))}
+                      </span>
+                    </span>
+                  </div>
+                  <span className="w-16 text-right text-[12.5px] font-extrabold text-ink">
+                    {row.score.toLocaleString()}
                   </span>
-                </div>
-                <span className="w-16 text-right text-[12.5px] font-extrabold text-ink">
-                  {row.score.toLocaleString()}
-                </span>
-                <span className="w-10 text-right text-[11.5px] text-ink-soft">{row.solved}</span>
-              </li>
-            ))}
-          </ul>
+                  <span className="w-10 text-right text-[11.5px] text-ink-soft">
+                    {row.solved > 0 ? row.solved : "—"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-dashed border-brand/30 bg-brand-soft/60 p-3.5">
           <TrophyIcon className="h-5 w-5 shrink-0 text-brand" />
-          <p className="text-[11.5px] leading-relaxed text-brand/90">{t("rank.soon")}</p>
+          <p className="text-[11.5px] leading-relaxed text-brand/90">
+            {isSample ? t("rank.sample") : t("rank.soon")}
+          </p>
         </div>
       </main>
       <BottomDock />

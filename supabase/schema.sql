@@ -1,6 +1,6 @@
 -- =============================================================================
--- SpotGuess — Supabase 스키마 (Step 4)
--- 사진 위치 추리 게임: profiles / spots / guesses / reports
+-- SpotGuess — Supabase 스키마 (Step 5)
+-- 사진 위치 추리 게임: profiles / spots / guesses / reports + 사진 저장소
 --
 -- 핵심 원칙
 --  1) 정답 좌표(answer_lat/lng)와 정답 번호(answer_index), 정답 지역명은
@@ -9,8 +9,10 @@
 --  2) 채점은 서버(Postgres 함수 submit_guess)에서만 한다.
 --     → F12 개발자도구로 정답을 훔쳐볼 수 없다.
 --  3) 한 문제는 유저당 1회만 점수 인정(UNIQUE 제약).
+--  4) 사진은 public 스토리지 버킷(spot-images)에 올리고, 자기 폴더에만 쓰기 가능.
 --
--- 실행: Supabase 대시보드 → SQL Editor 에서 이 파일 전체를 실행.
+-- 실행: Supabase 대시보드 → SQL Editor 에서 이 파일 전체를 한 번만 실행.
+--       (여러 번 실행해도 되도록 if not exists / drop policy if exists 사용)
 -- =============================================================================
 
 create extension if not exists pgcrypto;
@@ -62,7 +64,11 @@ begin
   insert into public.profiles (id, nickname)
   values (
     new.id,
-    coalesce(nullif(new.raw_user_meta_data ->> 'nickname', ''), 'traveler_' || left(new.id::text, 6))
+    case
+      when char_length(coalesce(new.raw_user_meta_data ->> 'nickname', '')) between 2 and 20
+        then new.raw_user_meta_data ->> 'nickname'
+      else 'traveler_' || left(new.id::text, 6)
+    end
   )
   on conflict (id) do nothing;
   return new;
@@ -81,9 +87,11 @@ create table if not exists public.spots (
   id              uuid primary key default gen_random_uuid(),
   author_id       uuid not null references public.profiles (id) on delete cascade,
   image_url       text not null,
+  title_ko        text not null default '',
+  title_en        text not null default '',
   teaser_ko       text not null,              -- 피드에 보이는 힌트(정답 아님)
   teaser_en       text not null,
-  choices_json    jsonb not null,             -- 4지선다 보기 문자열 배열(정답 번호 미포함)
+  choices_json    jsonb not null,             -- 4지선다 보기(정답 번호 미포함). 문자열 또는 {ko,en} 객체 배열
   difficulty      text not null default 'normal'
                   check (difficulty in ('easy', 'normal', 'hard')),
   play_count      integer not null default 0,
@@ -104,6 +112,10 @@ create table if not exists public.spots (
 
 comment on column public.spots.answer_index is '정답 번호(0~3). 클라이언트에 절대 노출 금지.';
 comment on column public.spots.answer_lat is '정답 위도. submit_guess() 에서만 읽는다.';
+
+-- Step 4 에서 만든 기존 테이블에도 제목 컬럼을 더한다.
+alter table public.spots add column if not exists title_ko text not null default '';
+alter table public.spots add column if not exists title_en text not null default '';
 
 create index if not exists spots_created_at_idx on public.spots (created_at desc);
 create index if not exists spots_play_count_idx on public.spots (play_count desc);
@@ -236,6 +248,62 @@ revoke all on function public.submit_guess(uuid, text, smallint, double precisio
 grant execute on function public.submit_guess(uuid, text, smallint, double precision, double precision) to authenticated;
 
 -- -----------------------------------------------------------------------------
+-- 5b. 비로그인 체험 채점 RPC — 기록/점수는 저장하지 않는다
+--     - 라이트(4지선다)만 체험 가능: 지도 거리·정답 좌표는 로그인 후에만 공개
+--     - 정답 이름/좌표는 항상 NULL 로 돌려주어 로그인 전 정답 유출을 막는다
+-- -----------------------------------------------------------------------------
+create or replace function public.preview_guess(
+  p_spot_id      uuid,
+  p_mode         text,
+  p_choice_index smallint default null,
+  p_lat          double precision default null,
+  p_lng          double precision default null
+)
+returns table (
+  is_correct     boolean,
+  distance_km    double precision,
+  earned_score   integer,
+  answer_name_ko text,
+  answer_name_en text,
+  answer_lat     double precision,
+  answer_lng     double precision
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_spot    public.spots%rowtype;
+  v_dist    double precision;
+  v_score   integer := 0;
+  v_correct boolean := false;
+begin
+  if p_mode <> 'choice' then
+    raise exception 'auth_required' using errcode = 'P0001';
+  end if;
+
+  select * into v_spot from public.spots where id = p_spot_id and is_published;
+  if not found then
+    raise exception 'spot_not_found' using errcode = 'P0001';
+  end if;
+
+  if p_choice_index is null or p_choice_index not between 0 and 3 then
+    raise exception 'invalid_choice' using errcode = 'P0001';
+  end if;
+  v_correct := (p_choice_index = v_spot.answer_index);
+  v_score   := case when v_correct then 100 else 0 end;
+
+  return query
+    select v_correct, v_dist, v_score,
+           null::text, null::text,
+           null::double precision, null::double precision;
+end;
+$$;
+
+revoke all on function public.preview_guess(uuid, text, smallint, double precision, double precision) from public;
+grant execute on function public.preview_guess(uuid, text, smallint, double precision, double precision) to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
 -- 6. 주간 랭킹 뷰 (정답·좌표 노출 없음)
 -- -----------------------------------------------------------------------------
 -- 주의: 이 뷰는 소유자(postgres) 권한으로 실행되어 RLS 를 우회한다.
@@ -251,6 +319,19 @@ select
 from public.guesses g
 join public.profiles p on p.id = g.user_id
 where g.created_at >= now() - interval '7 days'
+group by g.user_id, p.nickname, p.level;
+
+-- 전체 기간 랭킹 (같은 집계, 기간 제한만 없음)
+create or replace view public.all_time_leaderboard as
+select
+  g.user_id,
+  p.nickname,
+  p.level,
+  sum(g.earned_score)::integer as score,
+  count(*) filter (where g.is_correct)::integer as solved,
+  rank() over (order by sum(g.earned_score) desc) as rank_position
+from public.guesses g
+join public.profiles p on p.id = g.user_id
 group by g.user_id, p.nickname, p.level;
 
 -- -----------------------------------------------------------------------------
@@ -271,6 +352,13 @@ drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own"
   on public.profiles for update
   using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+-- schema 실행 전에 가입한 유저도 앱에서 자기 프로필을 만들 수 있게
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  to authenticated
   with check (auth.uid() = id);
 
 -- spots: 게시된 문제만 읽기, 작성/수정은 본인만
@@ -329,24 +417,25 @@ revoke all on public.profiles from anon, authenticated;
 
 -- 공개 컬럼만 SELECT 허용 (answer_* / answer_index 제외)
 grant select (
-  id, author_id, image_url, teaser_ko, teaser_en, choices_json,
+  id, author_id, image_url, title_ko, title_en, teaser_ko, teaser_en, choices_json,
   difficulty, play_count, is_published, created_at
 ) on public.spots to anon, authenticated;
 
 -- 문제 등록 시에는 정답 컬럼도 본인 행에 한해 INSERT 가능
 grant insert (
-  author_id, image_url, teaser_ko, teaser_en, choices_json, difficulty,
+  author_id, image_url, title_ko, title_en, teaser_ko, teaser_en, choices_json, difficulty,
   answer_name_ko, answer_name_en, answer_index, answer_lat, answer_lng, is_published
 ) on public.spots to authenticated;
 
 grant update (
-  image_url, teaser_ko, teaser_en, choices_json, difficulty,
+  image_url, title_ko, title_en, teaser_ko, teaser_en, choices_json, difficulty,
   answer_name_ko, answer_name_en, answer_index, answer_lat, answer_lng, is_published
 ) on public.spots to authenticated;
 
 grant delete on public.spots to authenticated;
 
 grant select on public.profiles to authenticated;
+grant insert (id, nickname, lang) on public.profiles to authenticated;
 grant update (nickname, lang) on public.profiles to authenticated;
 grant select on public.profiles to anon;
 
@@ -354,11 +443,55 @@ grant select on public.guesses to authenticated;
 grant select, insert on public.reports to authenticated;
 
 grant select on public.weekly_leaderboard to anon, authenticated;
+grant select on public.all_time_leaderboard to anon, authenticated;
 
--- Storage 버킷(사진) — Supabase 대시보드 Storage 에서 spot-images 버킷을 만들고
--- 아래처럼 정책을 걸면 된다.
--- insert into storage.buckets (id, name, public) values ('spot-images', 'spot-images', true)
---   on conflict (id) do nothing;
--- create policy "spot_images_read"  on storage.objects for select using (bucket_id = 'spot-images');
--- create policy "spot_images_write" on storage.objects for insert to authenticated
---   with check (bucket_id = 'spot-images' and (storage.foldername(name))[1] = auth.uid()::text);
+-- -----------------------------------------------------------------------------
+-- 9. Storage: 사진 버킷 + 정책 (SQL Editor 한 번 실행으로 같이 생성)
+--    - spot-images: public 버킷 (누구나 이미지 읽기)
+--    - 쓰기/삭제: 로그인 유저가 자기 uid 폴더에만
+-- -----------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'spot-images',
+  'spot-images',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update set public = excluded.public;
+
+drop policy if exists "spot_images_read" on storage.objects;
+create policy "spot_images_read"
+  on storage.objects for select
+  using (bucket_id = 'spot-images');
+
+drop policy if exists "spot_images_insert_own" on storage.objects;
+create policy "spot_images_insert_own"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'spot-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "spot_images_update_own" on storage.objects;
+create policy "spot_images_update_own"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'spot-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'spot-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "spot_images_delete_own" on storage.objects;
+create policy "spot_images_delete_own"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'spot-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

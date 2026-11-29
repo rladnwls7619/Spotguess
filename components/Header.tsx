@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuth } from "./AuthProvider";
 import { useLang } from "./LangProvider";
 import { ChevronLeftIcon, PinIcon } from "./icons";
 
 export default function Header({ back = false }: { back?: boolean }) {
   const { lang, setLang, t } = useLang();
+  const { user, loading, displayName } = useAuth();
   const router = useRouter();
 
   return (
@@ -61,12 +63,26 @@ export default function Header({ back = false }: { back?: boolean }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            className="rounded-full bg-ink px-3 py-1.5 text-[12.5px] font-bold text-white transition hover:bg-ink/85"
-          >
-            {t("header.login")}
-          </button>
+          {loading ? (
+            <span className="h-7 w-14 animate-pulse rounded-full bg-canvas" aria-hidden="true" />
+          ) : user ? (
+            <Link
+              href="/profile"
+              className="flex max-w-[92px] items-center gap-1.5 rounded-full bg-brand-soft px-2 py-1 text-[12px] font-bold text-brand"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[9px] font-extrabold uppercase text-white">
+                {(displayName || "?").slice(0, 1)}
+              </span>
+              <span className="truncate">{displayName || t("profile.member")}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/profile"
+              className="rounded-full bg-ink px-3 py-1.5 text-[12.5px] font-bold text-white transition hover:bg-ink/85"
+            >
+              {t("header.login")}
+            </Link>
+          )}
         </div>
       </div>
     </header>

@@ -1,15 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useLang } from "./LangProvider";
-import MapBoard, { type MapPoint } from "./MapBoard";
+import MapBoard from "./MapBoard";
 import { CheckIcon, PinIcon, XIcon } from "./icons";
-import {
-  LIGHT_MODE_POINTS,
-  formatDistance,
-  mapPercentToKm,
-  scoreFromDistance,
-} from "@/lib/geo";
+import { formatDistance, haversineKm, scoreFromDistance, LIGHT_MODE_POINTS } from "@/lib/geo";
+import type { LatLng } from "@/lib/geo";
 import { sampleSpots } from "@/lib/spots";
 
 type Mode = "light" | "map";
@@ -23,18 +19,17 @@ const LETTERS = ["A", "B", "C", "D"];
 export default function ModeDemo() {
   const { lang, t } = useLang();
   const spot = sampleSpots[0];
+  const target = spot.answer;
+  const correctIndex = spot.correctIndex ?? 0;
+
   const [mode, setMode] = useState<Mode>("light");
   const [choice, setChoice] = useState<number | null>(null);
-  const [pin, setPin] = useState<MapPoint | null>(null);
+  const [pin, setPin] = useState<LatLng | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   const options = spot.choices[lang];
-  const correctIndex = spot.correctIndex;
 
-  const distanceKm = useMemo(
-    () => (pin ? mapPercentToKm(pin, spot.demoPoint) : 0),
-    [pin, spot.demoPoint]
-  );
+  const distanceKm = pin && target ? haversineKm(pin, target) : 0;
   const mapPoints = scoreFromDistance(distanceKm);
   const isCorrect = choice === correctIndex;
   const points = mode === "light" ? (isCorrect ? LIGHT_MODE_POINTS : 0) : mapPoints;
@@ -134,10 +129,10 @@ export default function ModeDemo() {
         <MapBoard
           picked={pin}
           onPick={submitted ? undefined : setPin}
-          answer={spot.demoPoint}
+          answer={target}
           revealed={submitted}
           label={t("demo.mapHint")}
-          className="mt-2 h-[152px] w-full"
+          className="mt-2 h-[170px] w-full"
         />
       )}
 
@@ -165,7 +160,7 @@ export default function ModeDemo() {
                 )}
                 {isCorrect
                   ? t("demo.correct")
-                  : t("demo.wrong", { answer: spot.answer.name[lang] })}
+                  : t("demo.wrong", { answer: target?.name[lang] ?? "" })}
               </p>
             ) : (
               <>
@@ -174,7 +169,7 @@ export default function ModeDemo() {
                   {t("demo.distance", { d: formatDistance(distanceKm, lang) })}
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-ink-soft">
-                  {t("demo.answerTag")}: {spot.answer.name[lang]}
+                  {t("demo.answerTag")}: {target?.name[lang] ?? ""}
                 </p>
               </>
             )}

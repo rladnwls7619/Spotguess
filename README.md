@@ -1,7 +1,7 @@
-# SpotGuess — 사진 위치 추리 소셜 게임 (Step 4)
+# SpotGuess — 사진 위치 추리 소셜 게임 (Step 5: 실서비스 연동)
 
-사진 한 장을 보고 어디서 찍은 사진인지 맞히는 글로벌 소셜 게임의 첫 화면 구현입니다.
-`Next.js 16 (App Router, TypeScript) + Tailwind CSS 4 + PWA` 무료 스택으로 구성했습니다.
+사진 한 장을 보고 어디서 찍은 사진인지 맞히는 글로벌 소셜 게임입니다.
+`Next.js 16 (App Router, TypeScript) + Tailwind CSS 4 + Supabase + Leaflet/OpenStreetMap` **무료 스택**으로 구성했습니다.
 
 ## 실행
 
@@ -13,19 +13,43 @@ npm run build && npm start   # 프로덕션 빌드 확인
 
 Node.js 20.9 이상 필요 (검증: Node 26.13.1 / npm 11.20.0).
 
-## 지금 동작하는 것
+## 지금 동작하는 것 (Step 5)
 
 | 구분 | 상태 |
 | --- | --- |
-| 한/영 언어 전환 (헤더 + 프로필) | ✅ 동작 (`localStorage` 저장, `<html lang>` 갱신) |
-| 모바일 반응형 (480px 기준 컬럼) | ✅ 동작 |
+| 한/영 언어 전환 (헤더 + 프로필) | ✅ `localStorage` 저장, `<html lang>` 갱신 |
+| 모바일 반응형 (480px 기준 컬럼) | ✅ |
 | PWA 기본 설정 | ✅ `manifest.json`, 아이콘, `theme-color`, 서비스 워커(프로덕션 등록) |
 | 하단 고정 배너 광고 자리 | ✅ 예약 (`#ad-slot-bottom`, AdSense 심사 후 삽입) |
-| 홈 피드 `/` | ✅ 샘플 문제 2개 + 체험 미리보기 |
-| 라이트(4지선다) / 고수(지도 핀) 체험 | ✅ 홈에서 즉시 채점, 점수 표시 |
-| 문제 풀이 `/play/[id]` | ✅ 모드 전환 → 제출 → 거리·점수 결과 |
-| 업로드 / 랭킹 / 프로필 | ⏳ 화면 뼈대 (Step 5에서 Supabase 연결) |
-| Supabase 스키마 | ✅ `supabase/schema.sql` |
+| 이메일 회원가입·로그인·로그아웃 | ✅ Supabase Auth (`signUp` / `signInWithPassword` / `onAuthStateChange`) |
+| 프로필 | ✅ 닉네임 변경, 누적 점수·레벨·정답 수·올린 문제 수 |
+| 홈 피드 `/` | ✅ `spots` 공개 컬럼 조회 + 샘플 문제 fallback, 최신/인기 탭 |
+| 문제 풀이 `/play/[id]` | ✅ DB 문제 조회, 라이트(4지선다 100P)·고수(지도 핀 최대 1,000P) |
+| 실제 채점 | ✅ `submit_guess` RPC (로그인) / `preview_guess` (비로그인 체험) |
+| 실제 세계 지도 | ✅ Leaflet + OpenStreetMap 타일, 실패 시에도 핀 찍기 유지 |
+| 사진 업로드 `/upload` | ✅ EXIF GPS 자동 추출 → Canvas 재인코딩(EXIF 제거) → Storage 업로드 → `spots` insert |
+| 랭킹 `/leaderboard` | ✅ 주간(`weekly_leaderboard`)·전체(`all_time_leaderboard`) 뷰 + 샘플 fallback |
+| DB 미설정/빈 상태 | ✅ 500 없이 샘플 문제·샘플 랭킹으로 동작 |
+
+## Supabase 설정 (한 번만)
+
+1. 프로젝트 생성 후 **SQL Editor** 에서 `supabase/schema.sql` 전체를 실행합니다.
+   - 테이블 4개(`profiles`·`spots`·`guesses`·`reports`), RLS, 컬럼 권한
+   - 채점 함수 `submit_guess` / `preview_guess`
+   - 랭킹 뷰 `weekly_leaderboard` / `all_time_leaderboard`
+   - **Storage 버킷 `spot-images`(public) 와 `storage.objects` 정책까지 함께 생성**
+2. `.env.local` 작성 (Git 에 커밋되지 않음 — `.gitignore` 의 `.env*.local`):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable / anon key>
+```
+
+3. Vercel 에 배포할 경우 **Project Settings → Environment Variables** 에 같은 두 값을 넣고 재배포합니다.
+4. Supabase **Authentication → URL Configuration** 의 `Site URL` / `Redirect URLs` 에 실제 배포 주소
+   (예: `https://spotguess.vercel.app`)를 넣습니다. 인증 메일 링크가 이 주소의 `/profile` 로 돌아옵니다.
+5. 이 프로젝트는 이메일 인증(`mailer_autoconfirm = false`)이 켜져 있습니다. 가입 후 메일함(스팸함 포함)의
+   인증 링크를 눌러야 로그인됩니다. 무료 플랜은 인증 메일 발송 횟수 제한이 있으니 반복 가입은 피하세요.
 
 ## 폴더 구조
 
@@ -35,39 +59,29 @@ app/
     page.tsx        홈 피드
     play/[id]/      문제 풀이
     upload/ leaderboard/ profile/
-    layout.tsx      메타데이터 · PWA · 언어 Provider
+    layout.tsx      메타데이터 · PWA · 언어/인증 Provider · Leaflet CSS
     globals.css     Tailwind v4 테마 토큰
-  components/     Header, BottomDock(광고+탭), ModeDemo, MapBoard, PlayClient, SpotCard ...
-  lib/            i18n(사전), geo(거리·배점), spots(샘플 데이터)
+  components/     Header, BottomDock(광고+탭), ModeDemo, MapBoard, PlayClient, SpotCard, AuthProvider ...
+  lib/            supabase(클라이언트), db(조회·RPC·업로드), exif(GPS 파싱), image(EXIF 제거), i18n, geo, spots
   public/         manifest.json, sw.js, 아이콘, 샘플 사진
-  supabase/       schema.sql (profiles·spots·guesses·reports + RLS)
+  supabase/       schema.sql (표·뷰·함수·RLS·Storage 정책)
 ```
 
 ## 보안 설계 (정답 노출 방지)
 
-- `spots` 테이블의 `answer_lat` / `answer_lng` / `answer_index` / `answer_name_*` 는
+- `spots` 의 `answer_lat` / `answer_lng` / `answer_index` / `answer_name_*` 는
   **컬럼 단위 GRANT 로 클라이언트 조회를 막습니다**. `select *` 는 권한 오류가 나고,
-  공개 컬럼만 명시해 조회해야 합니다 (예: `?select=id,image_url,teaser_ko,choices_json`).
-- 채점은 Postgres 함수 `submit_guess()`(SECURITY DEFINER)에서만 수행합니다.
-  클라이언트는 좌표나 정답 번호를 받지 않고, 결과(거리·점수·정답지명)만 돌려받습니다.
-- 한 문제는 유저당 1회만 점수 인정(`unique (spot_id, user_id)`).
-- 이미지는 업로드 전 브라우저에서 리사이징해 EXIF GPS 를 제거하는 흐름(Step 5 구현).
-
-## Supabase 연결 (Step 5)
-
-1. supabase.com 에서 프로젝트 생성 → SQL Editor 에서 `supabase/schema.sql` 전체 실행
-2. Storage 에 `spot-images` 버킷 생성 (schema.sql 하단 주석 참고)
-3. `.env.local` 작성
-
-```
-NEXT_PUBLIC_SUPABASE_URL=...
-NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-```
-
-4. 홈/피드 데이터를 `public_spots`(공개 컬럼 조회) + `weekly_leaderboard` 뷰로 교체
+  공개 컬럼만 명시해 조회해야 합니다.
+- 채점은 Postgres 함수 `submit_guess()`(SECURITY DEFINER)에서만 수행하며,
+  한 문제는 유저당 1회만 점수 인정(`unique (spot_id, user_id)`).
+- 비로그인 체험 채점 `preview_guess()` 는 **라이트(4지선다)만** 허용하고
+  정답 이름·좌표를 돌려주지 않습니다. (거리 탐색으로 정답을 알아내는 우회 차단)
+- 사진은 브라우저에서 Canvas 로 다시 그려 JPEG 로 인코딩하므로
+  촬영 위치(GPS)·기기 정보(EXIF)가 업로드 파일에 남지 않습니다.
+- Storage 쓰기·삭제는 로그인 유저의 `auth.uid()` 폴더에만 허용됩니다.
 
 ## 다음 단계
 
-- Leaflet + OpenStreetMap 실제 지도 (현재 `MapBoard` 는 체험용 스타일드 지도)
-- Supabase Auth(이메일·소셜) 로그인, 사진 업로드(EXIF 추출/제거), AdSense 신청
-- Vercel 배포 (`vercel --prod`, 환경변수 등록)
+- AdSense 신청·배너 삽입, 개인정보처리방침/이용약관
+- 소셜 로그인(Google/Apple), 신고·검수 화면
+- Vercel 프로덕션 배포 및 실사용 테스트

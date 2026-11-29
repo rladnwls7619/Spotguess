@@ -2,30 +2,218 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useAuth } from "./AuthProvider";
 import { useLang } from "./LangProvider";
 import { ChevronRightIcon, UsersIcon } from "./icons";
-import MapBoard, { type MapPoint } from "./MapBoard";
-import { formatDistance, mapPercentToKm, scoreFromDistance, LIGHT_MODE_POINTS } from "@/lib/geo";
-import type { Spot } from "@/lib/spots";
-import { useState } from "react";
+import MapBoard from "./MapBoard";
+import {
+  formatDistance,
+  haversineKm,
+  scoreFromDistance,
+  LIGHT_MODE_POINTS,
+  type LatLng,
+} from "@/lib/geo";
+import type { DictKey } from "@/lib/i18n";
+import { getSpot, sampleSpots, type Spot } from "@/lib/spots";
+import {
+  fetchSpotById,
+  previewGuess,
+  submitGuess,
+  type GuessOutcome,
+} from "@/lib/db";
 
 type Mode = "light" | "map";
 
+type Outcome = GuessOutcome & {
+  saved: boolean;
+  preview: boolean;
+  sample: boolean;
+};
+
 const LETTERS = ["A", "B", "C", "D"];
 
-export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: string }) {
+function errorKey(message: string): DictKey {
+  const text = message.toLowerCase();
+  if (text.includes("already_played")) return "play.alreadyPlayed";
+  if (text.includes("auth_required") || text.includes("not authenticated") || text.includes("jwt")) {
+    return "play.needLoginForDb";
+  }
+  if (text.includes("spot_not_found")) return "play.notFound";  if (
+    text.includes("does not exist") ||
+    text.includes("schema cache") ||
+    text.includes("could not find the function") ||
+    text.includes("permission denied") ||
+    text.includes("not_configured")
+  ) {
+    return "play.serverNotReady";
+  }
+  return "play.error";
+}
+
+export default function PlayClient({ id }: { id: string }) {
   const { lang, t } = useLang();
+  const { user, refreshProfile } = useAuth();
+
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "missing">("loading");
   const [mode, setMode] = useState<Mode>("light");
   const [choice, setChoice] = useState<number | null>(null);
-  const [pin, setPin] = useState<MapPoint | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [pin, setPin] = useState<LatLng | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [notice, setNotice] = useState<DictKey | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [shareMsg, setShareMsg] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    setLoadState("loading");
+    setSpot(null);
+
+    const local = getSpot(id);
+    if (local) {
+      setSpot(local);
+      setLoadState("ready");
+      return;
+    }
+
+    fetchSpotById(id)
+      .then((row) => {
+        if (!alive) return;
+        if (row) {
+          setSpot(row);
+          setLoadState("ready");
+        } else {
+          setLoadState("missing");
+        }
+      })
+      .catch(() => {
+        if (alive) setLoadState("missing");
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    setMode("light");
+    setChoice(null);
+    setPin(null);
+    setOutcome(null);
+    setNotice(null);
+    setSubmitting(false);
+    setShareMsg("");
+  }, [id]);
+
+  if (loadState === "loading") {
+    return (
+      <main className="px-4 pb-[168px] pt-4">
+        <div className="aspect-[4/3] w-full animate-pulse rounded-3xl bg-white" />
+        <p className="mt-4 text-center text-[12px] text-ink-soft/70">{t("play.loading")}</p>
+      </main>
+    );
+  }
+
+  if (loadState === "missing" || !spot) {
+    return (
+      <main className="px-4 pb-[168px] pt-16 text-center">
+        <p className="text-[15px] font-bold text-ink">{t("play.notFound")}</p>
+        <Link
+          href="/"
+          className="mt-4 inline-flex rounded-2xl bg-brand px-5 py-3 text-[13px] font-extrabold text-white"
+        >
+          {t("play.home")}
+        </Link>
+      </main>
+    );
+  }
 
   const options = spot.choices[lang];
-  const distanceKm = pin ? mapPercentToKm(pin, spot.demoPoint) : 0;
-  const isCorrect = choice === spot.correctIndex;
-  const points =
-    mode === "light" ? (isCorrect ? LIGHT_MODE_POINTS : 0) : scoreFromDistance(distanceKm);
   const canSubmit = mode === "light" ? choice !== null : pin !== null;
+  const localTarget = spot.answer;
+  const nextSpot = getSpot(id)
+    ? sampleSpots[(sampleSpots.findIndex((s) => s.id === id) + 1) % sampleSpots.length]
+    : sampleSpots[0];
+
+  async function handleSubmit() {
+    if (!spot || submitting || !canSubmit) return;
+    setSubmitting(true);
+    setNotice(null);
+
+    const guessPin = mode === "map" ? pin : null;
+    const guessChoice = mode === "light" ? choice : null;
+    const dbMode: "choice" | "map" = mode === "light" ? "choice" : "map";
+
+    try {
+      if (spot.source === "sample") {
+        const isCorrect = guessChoice === spot.correctIndex;
+        const distanceKm =
+          guessPin && localTarget ? haversineKm(guessPin, localTarget) : null;
+        setOutcome({
+          isCorrect: mode === "light" ? isCorrect : (distanceKm ?? Infinity) <= 0.15,
+          distanceKm: mode === "map" ? distanceKm : null,
+          score:
+            mode === "light"
+              ? isCorrect
+                ? LIGHT_MODE_POINTS
+                : 0
+              : distanceKm === null
+                ? 0
+                : scoreFromDistance(distanceKm),
+          answerName: localTarget ? localTarget.name : null,
+          answerPoint: localTarget,
+          saved: false,
+          preview: false,
+          sample: true,
+        });
+        return;
+      }
+
+      if (user) {
+        const result = await submitGuess(spot.id, dbMode, guessChoice, guessPin);
+        if (result.outcome) {
+          setOutcome({ ...result.outcome, saved: true, preview: false, sample: false });
+          await refreshProfile();
+        } else {
+          setNotice(errorKey(result.error ?? ""));
+        }
+        return;
+      }
+
+      const result = await previewGuess(spot.id, dbMode, guessChoice, guessPin);
+      if (result.outcome) {
+        setOutcome({ ...result.outcome, saved: false, preview: true, sample: false });
+      } else {
+        const key = errorKey(result.error ?? "");
+        setNotice(key === "play.error" ? "play.needLoginForDb" : key);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function reset() {
+    setChoice(null);
+    setPin(null);
+    setOutcome(null);
+    setNotice(null);
+  }
+
+  async function share() {
+    if (!spot) return;
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: spot.title[lang], url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareMsg(t("play.copied"));
+    } catch {
+      /* 사용자가 공유를 취소한 경우 등 */
+    }
+  }
 
   return (
     <main className="pb-[168px]">
@@ -33,7 +221,7 @@ export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: strin
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl ring-1 ring-line/70">
           <Image
             src={spot.image}
-            alt={spot.teaser[lang]}
+            alt={spot.title[lang]}
             fill
             sizes="(max-width: 480px) 100vw, 480px"
             priority
@@ -47,9 +235,10 @@ export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: strin
         <h1 className="mt-4 text-[19px] font-extrabold leading-snug text-ink">
           {t("play.question")}
         </h1>
-        <p className="mt-1 text-[12.5px] text-ink-soft/80">{spot.teaser[lang]}</p>
+        <p className="mt-1 text-[12.5px] text-ink-soft/80">{spot.title[lang]}</p>
+        <p className="mt-0.5 text-[11.5px] text-ink-soft/60">{spot.teaser[lang]}</p>
 
-        {!submitted ? (
+        {!outcome && !notice ? (
           <>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
@@ -57,9 +246,7 @@ export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: strin
                 onClick={() => setMode("light")}
                 aria-pressed={mode === "light"}
                 className={`rounded-2xl border px-3 py-2.5 text-left transition ${
-                  mode === "light"
-                    ? "border-brand bg-brand-soft"
-                    : "border-line bg-white"
+                  mode === "light" ? "border-brand bg-brand-soft" : "border-line bg-white"
                 }`}
               >
                 <p className={`text-[12.5px] font-extrabold ${mode === "light" ? "text-brand" : "text-ink"}`}>
@@ -92,7 +279,7 @@ export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: strin
                   const picked = choice === i;
                   return (
                     <button
-                      key={option}
+                      key={`${option}-${i}`}
                       type="button"
                       onClick={() => setChoice(i)}
                       className={`flex w-full items-center gap-2.5 rounded-2xl border px-3 py-3 text-left text-[13.5px] font-semibold transition ${
@@ -119,50 +306,123 @@ export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: strin
                   picked={pin}
                   onPick={setPin}
                   label={t("play.emptyPin")}
-                  className="h-[210px] w-full"
+                  className="h-[240px] w-full"
                 />
                 <p className="mt-2 text-center text-[11.5px] text-ink-soft/80">
-                  {pin ? t("demo.mapHint") : t("demo.pickHint")}
+                  {pin ? t("demo.mapHint") : t("play.mapNote")}
                 </p>
+                {!user && spot.source === "db" ? (
+                  <p className="mt-1 text-center text-[11px] font-semibold text-brand/80">
+                    {t("play.guestMapNote")}
+                  </p>
+                ) : null}
               </div>
             )}
 
             <button
               type="button"
-              disabled={!canSubmit}
-              onClick={() => setSubmitted(true)}
+              disabled={!canSubmit || submitting}
+              onClick={handleSubmit}
               className="mt-4 w-full rounded-2xl bg-brand py-3.5 text-[14px] font-extrabold text-white shadow-lg shadow-brand/25 transition disabled:bg-line disabled:text-ink-soft/70 disabled:shadow-none active:scale-[0.99]"
             >
-              {t("play.submit")}
+              {submitting ? t("play.submitting") : t("play.submit")}
             </button>
+
+            {!user ? (
+              <p className="mt-2 text-center text-[11px] text-ink-soft/70">
+                <Link href="/profile" className="font-bold text-brand underline underline-offset-2">
+                  {t("header.login")}
+                </Link>{" "}
+                · {t("play.previewNote")}
+              </p>
+            ) : null}
           </>
-        ) : (
+        ) : notice ? (
+          <div className="mt-4 rounded-3xl bg-white p-4 ring-1 ring-line/70">
+            <p className="text-[13px] font-semibold leading-relaxed text-ink">{t(notice)}</p>
+            <div className="mt-3 flex gap-2">
+              {!user ? (
+                <Link
+                  href="/profile"
+                  className="flex flex-1 items-center justify-center rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
+                >
+                  {t("play.loginCta")}
+                </Link>
+              ) : null}
+              <Link
+                href="/"
+                className="flex flex-1 items-center justify-center rounded-2xl border border-line bg-white py-3 text-[13px] font-bold text-ink"
+              >
+                {t("play.home")}
+              </Link>
+            </div>
+          </div>
+        ) : outcome ? (
           <div className="mt-4 rounded-3xl bg-white p-4 ring-1 ring-line/70 shadow-[0_3px_14px_rgba(20,20,43,0.05)]">
             <p className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft/70">
               {t("play.resultTitle")}
             </p>
-            <div className="mt-2 flex items-end justify-between">
-              <p className="text-[13px] font-semibold text-ink">
-                {t("play.correctAnswer", { answer: spot.answer.name[lang] })}
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <p className="min-w-0 text-[13px] font-semibold leading-snug text-ink">
+                {outcome.answerName
+                  ? t("play.correctAnswer", { answer: outcome.answerName[lang] })
+                  : t("play.answerHidden")}
               </p>
-              <p className="text-[26px] font-black leading-none text-brand">
-                {points.toLocaleString()}
+              <p className="shrink-0 text-[26px] font-black leading-none text-brand">
+                {outcome.score.toLocaleString()}
                 <span className="ml-0.5 text-[13px] font-extrabold text-brand/70">P</span>
               </p>
             </div>
-            {mode === "map" ? (
-              <p className="mt-1 text-[12px] text-ink-soft">
-                {t("play.distance", { d: formatDistance(distanceKm, lang) })}
+
+            {mode === "light" ? (
+              <p className={`mt-1 text-[12px] font-semibold ${outcome.isCorrect ? "text-emerald-600" : "text-rose-500"}`}>
+                {outcome.isCorrect ? t("play.correct") : t("play.wrong")}
               </p>
             ) : (
-              <p className={`mt-1 text-[12px] font-semibold ${isCorrect ? "text-emerald-600" : "text-rose-500"}`}>
-                {isCorrect ? t("demo.correct") : t("play.emptyChoice")}
+              <p className="mt-1 text-[12px] text-ink-soft">
+                {t("play.distance", {
+                  d: outcome.distanceKm === null ? "—" : formatDistance(outcome.distanceKm, lang),
+                })}
               </p>
             )}
 
-            <div className="mt-4 flex gap-2">
+            <p
+              className={`mt-2 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold ${
+                outcome.saved ? "bg-emerald-50 text-emerald-700" : "bg-brand-soft text-brand"
+              }`}
+            >
+              {outcome.saved
+                ? t("play.saved")
+                : outcome.preview
+                  ? t("play.previewNote")
+                  : t("play.sampleNote")}
+            </p>
+
+            {mode === "map" && outcome.answerPoint ? (
+              <MapBoard
+                picked={pin}
+                answer={outcome.answerPoint}
+                revealed
+                center={outcome.answerPoint}
+                zoom={5}
+                label={t("play.answerLabel")}
+                className="mt-3 h-[200px] w-full"
+              />
+            ) : null}
+
+            {!outcome.saved && !outcome.preview ? (
+              <button
+                type="button"
+                onClick={reset}
+                className="mt-3 w-full rounded-2xl border border-line bg-white py-2.5 text-[12.5px] font-bold text-ink"
+              >
+                {t("play.again")}
+              </button>
+            ) : null}
+
+            <div className="mt-3 flex gap-2">
               <Link
-                href={`/play/${nextId}`}
+                href={`/play/${nextSpot.id}`}
                 className="flex flex-1 items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
               >
                 {t("play.next")}
@@ -170,13 +430,26 @@ export default function PlayClient({ spot, nextId }: { spot: Spot; nextId: strin
               </Link>
               <button
                 type="button"
+                onClick={share}
                 className="flex items-center justify-center gap-1.5 rounded-2xl border border-line bg-white px-4 py-3 text-[13px] font-bold text-ink"
               >
                 {t("play.share")}
               </button>
             </div>
+            {shareMsg ? (
+              <p className="mt-2 text-center text-[11px] text-ink-soft/70">{shareMsg}</p>
+            ) : null}
+
+            {outcome.preview ? (
+              <Link
+                href="/profile"
+                className="mt-3 flex items-center justify-center rounded-2xl border border-brand/30 bg-brand-soft py-3 text-[12.5px] font-extrabold text-brand"
+              >
+                {t("play.loginCta")}
+              </Link>
+            ) : null}
           </div>
-        )}
+        ) : null}
       </div>
 
       <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-ink-soft/60">

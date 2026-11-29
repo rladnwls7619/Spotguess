@@ -40,3 +40,20 @@ body {
     scrollbar-width: none;
   }
 }
+
+/* Leaflet 지도: 헤더/하단 배너(z-40) 아래에 머물도록 */
+.leaflet-container {
+  z-index: 0;
+  background: #e9eee6;
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.leaflet-control-attribution {
+  font-size: 9px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.leaflet-control-zoom a {
+  color: #14142b;
+}
