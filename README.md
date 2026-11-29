@@ -88,7 +88,7 @@ app/
 
 - AdSense 신청·배너 삽입, 개인정보처리방침/이용약관
 - 소셜 로그인(Google/Apple), 신고·검수 화면
-- Vercel 프로덕션 배포 및 실사용 테스트
+- Vercel 프로덕션 배포·실사용 테스트 — ✅ 완료 (`https://spotguess.vercel.app`)
 
 ## Step 6 계획 — 포인트 활용
 
