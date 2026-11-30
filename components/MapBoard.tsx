@@ -13,6 +13,8 @@ type MapBoardProps = {
   /** 지도 중심 (사진 GPS 등으로 바뀌면 부드럽게 이동한다) */
   center?: LatLng;
   zoom?: number;
+  /** center 가 바뀔 때 이동할 최소 확대 단계 (기본 9) */
+  centerZoom?: number;
   className?: string;
   label?: string;
 };
@@ -38,6 +40,7 @@ export default function MapBoard({
   revealed = false,
   center,
   zoom = DEFAULT_ZOOM,
+  centerZoom = 9,
   className = "",
   label,
 }: MapBoardProps) {
@@ -129,8 +132,8 @@ export default function MapBoard({
     const key = `${center.lat.toFixed(5)},${center.lng.toFixed(5)}`;
     if (key === lastCenterRef.current) return;
     lastCenterRef.current = key;
-    map.flyTo([center.lat, center.lng], Math.max(map.getZoom(), 9), { duration: 0.8 });
-  }, [center, ready]);
+    map.flyTo([center.lat, center.lng], Math.max(map.getZoom(), centerZoom), { duration: 0.8 });
+  }, [center, centerZoom, ready]);
 
   // 내 핀
   useEffect(() => {

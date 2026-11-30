@@ -208,6 +208,14 @@ const ko = {
   "guest.lastRoundNote": "로그인하면 이번 점수도 랭킹에 저장돼요.",
   "guest.resultTitle": "이어서 하려면 로그인이 필요해요",
 
+  "geo.locate": "내 위치로",
+  "geo.locating": "위치 확인 중...",
+  "geo.moved": "지도 중심을 현재 위치로 옮겼어요. 핀은 지도를 눌러 찍어 주세요.",
+  "geo.denied": "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하거나 지도를 직접 눌러 주세요.",
+  "geo.failed": "위치를 확인하지 못했어요. 지도를 직접 눌러 핀을 찍어 주세요.",
+  "geo.fromIp": "접속 위치({place})를 기본 지도로 열었어요",
+  "geo.unknownPlace": "접속 위치",
+
   "map.tilesFailed": "지도 타일을 불러오지 못했어요. 그래도 핀은 찍을 수 있어요.",
   "map.loadFailed": "지도를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
   "map.reset": "핀 지우기",
@@ -476,6 +484,14 @@ const en: Record<DictKey, string> = {
   "guest.remaining": "{n} free rounds left",
   "guest.lastRoundNote": "Log in to save this score to the ranking.",
   "guest.resultTitle": "Log in to keep playing",
+
+  "geo.locate": "Use my location",
+  "geo.locating": "Finding you...",
+  "geo.moved": "Centered on your location. Tap the map to drop the pin.",
+  "geo.denied": "Location permission is off. Allow it in your browser or tap the map.",
+  "geo.failed": "Couldn't get your location. Tap the map to drop the pin.",
+  "geo.fromIp": "Opened the map near your connection location ({place})",
+  "geo.unknownPlace": "your connection location",
 
   "map.tilesFailed": "Map tiles couldn't load. You can still drop a pin.",
   "map.loadFailed": "The map couldn't load. Please try again.",
