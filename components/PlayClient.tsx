@@ -500,11 +500,10 @@ export default function PlayClient({ id }: { id: string }) {
             <div className="mt-3 flex gap-2">
               {guestLocked ? (
                 <Link
-                  href="/profile?tab=signup"
-                  className="flex flex-1 items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
+                  href="/"
+                  className="flex flex-1 items-center justify-center gap-1 rounded-2xl border border-line bg-white py-3 text-[13px] font-bold text-ink"
                 >
-                  {t("guest.signup")}
-                  <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
+                  {t("play.home")}
                 </Link>
               ) : (
                 <Link
