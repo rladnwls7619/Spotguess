@@ -18,7 +18,7 @@ const ko = {
   "hero.badge": "오늘의 챌린지 · 매일 새 문제",
   "hero.title1": "이 사진,",
   "hero.title2": "어디일까요?",
-  "hero.sub": "한 장의 사진으로 세계를 여행하세요. 맞히면 점수, 올리면 보너스.",
+  "hero.sub": "당신의 눈썰미, 몇 티어일까요? 한 장의 사진으로 친구와 붙어 보세요.",
   "hero.statsSpots": "지금 풀 수 있는 문제 {n}개",
   "hero.statsPlays": "지금까지 {n}번의 도전",
   "hero.freshStart": "첫 문제의 주인공이 되어 보세요",
@@ -195,6 +195,7 @@ const ko = {
   "play.guestMapNote": "지도 핀 모드는 로그인 후 채점돼요.",
   "play.submitting": "채점 중...",
   "play.copied": "링크를 복사했어요",
+  "play.shareResult": "결과 공유하기",
   "play.correct": "정답이에요!",
   "play.wrong": "아쉬워요",
   "play.answerLabel": "정답",
@@ -276,6 +277,24 @@ const ko = {
   "level.traveler": "여행자",
   "level.explorer": "탐험가",
   "level.master": "마스터",
+
+  "tier.wizard": "지도 요정",
+  "tier.street": "동네박사",
+  "tier.warm": "감 잡은 탐험가",
+  "tier.couch": "방구석 탐험가",
+  "tier.world": "지구는 넓다",
+  "tier.nailed": "정답",
+  "tier.missed": "아쉬운 오답",
+
+  "share.headline": "🎯 {title} — {score}P · {tier}",
+  "share.headlineDistance": "🎯 {title} — {score}P · {tier} · 오차 {d}",
+  "share.pitch.hot": "이 점수에 잠이 오나요? 👀 같은 사진으로 붙어 봐.",
+  "share.pitch.warm": "오차 {d}. 이 정도면 칭찬해 줄 만하죠? 👀 너는 더 가까이 갈 수 있어?",
+  "share.pitch.cold":
+    "지구가 이렇게 넓은 줄 몰랐습니다. 👀 나는 {d} 빗나갔는데, 너는 나보다 잘하겠지?",
+  "share.pitch.missed": "한 끗 차이로 놓쳤습니다. 👀 나는 틀렸는데, 너는 맞힐 수 있어?",
+  "share.copied": "복사됐어요! 이제 친구한테 도발해 보세요 😈",
+  "share.copyFailed": "복사가 막혔어요. 주소창의 링크를 직접 보내 주세요.",
 } as const;
 
 export type DictKey = keyof typeof ko;
@@ -295,7 +314,7 @@ const en: Record<DictKey, string> = {
   "hero.badge": "Today's challenge · new every day",
   "hero.title1": "Guess where",
   "hero.title2": "this photo is.",
-  "hero.sub": "Travel the world one photo at a time. Guess it, score it, upload it for bonus points.",
+  "hero.sub": "What tier is your eye? One photo, one guess — settle it with friends.",
   "hero.statsSpots": "{n} spots ready to play",
   "hero.statsPlays": "{n} plays so far",
   "hero.freshStart": "Be the first to play",
@@ -472,6 +491,7 @@ const en: Record<DictKey, string> = {
   "play.guestMapNote": "Map-pin scoring is available after you log in.",
   "play.submitting": "Scoring...",
   "play.copied": "Link copied",
+  "play.shareResult": "Share result",
   "play.correct": "Correct!",
   "play.wrong": "Not quite",
   "play.answerLabel": "Answer",
@@ -553,6 +573,23 @@ const en: Record<DictKey, string> = {
   "level.traveler": "Traveler",
   "level.explorer": "Explorer",
   "level.master": "Master",
+
+  "tier.wizard": "Map wizard",
+  "tier.street": "Street smart",
+  "tier.warm": "Getting warm",
+  "tier.couch": "Couch explorer",
+  "tier.world": "The world is big",
+  "tier.nailed": "Nailed it",
+  "tier.missed": "So close",
+
+  "share.headline": "🎯 {title} — {score} pts · {tier}",
+  "share.headlineDistance": "🎯 {title} — {score} pts · {tier} · off by {d}",
+  "share.pitch.hot": "Sleeping on that rank? 👀 Same photo, your turn — think you can beat me?",
+  "share.pitch.warm": "Off by {d} — not bad, right? 👀 Think you can get closer?",
+  "share.pitch.cold": "Didn't know the world was this big. 👀 I was {d} off. Surely you can do better?",
+  "share.pitch.missed": "Missed it by a hair. 👀 I got it wrong — can you get it right?",
+  "share.copied": "Copied! Go challenge someone 😈",
+  "share.copyFailed": "Copying is blocked here. Send the link from the address bar instead.",
 };
 
 export const dict: Record<Lang, Record<DictKey, string>> = { ko, en };

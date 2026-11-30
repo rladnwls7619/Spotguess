@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useLang } from "./LangProvider";
-import { ChevronRightIcon, UsersIcon } from "./icons";
+import { ChevronRightIcon, ShareIcon, UsersIcon } from "./icons";
 import MapBoard from "./MapBoard";
 import {
   formatDistance,
@@ -23,6 +23,7 @@ import {
   type GuessOutcome,
 } from "@/lib/db";
 import { GUEST_FREE_PLAYS, readGuestPlays, recordGuestPlay } from "@/lib/guest";
+import { buildShareCopy, tierFor } from "@/lib/share";
 
 type Mode = "light" | "map";
 
@@ -65,7 +66,7 @@ export default function PlayClient({ id }: { id: string }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [notice, setNotice] = useState<DictKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [shareMsg, setShareMsg] = useState("");
+  const [toast, setToast] = useState("");
   const [guestPlays, setGuestPlays] = useState(0);
 
   useEffect(() => {
@@ -100,13 +101,19 @@ export default function PlayClient({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
     setMode("light");
     setChoice(null);
     setPin(null);
     setOutcome(null);
     setNotice(null);
     setSubmitting(false);
-    setShareMsg("");
+    setToast("");
     setGuestPlays(readGuestPlays());
   }, [id]);
 
@@ -219,18 +226,38 @@ export default function PlayClient({ id }: { id: string }) {
     setNotice(null);
   }
 
-  async function share() {
-    if (!spot) return;
-    const url = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: spot.title[lang], url });
+  async function shareResult() {
+    if (!spot || !outcome) return;
+    const url = `${window.location.origin}/play/${spot.id}`;
+    const copy = buildShareCopy(
+      {
+        mode,
+        isCorrect: outcome.isCorrect,
+        score: outcome.score,
+        distanceKm: outcome.distanceKm,
+      },
+      spot.title[lang],
+      lang,
+      url
+    );
+
+    // 1) 네이티브 공유 시트 (모바일에서 카톡·문자·X 로 바로 보내기)
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: copy.title, text: copy.text, url });
         return;
+      } catch (error) {
+        // 사용자가 공유 시트를 닫은 경우엔 아무것도 하지 않는다.
+        if (error instanceof DOMException && error.name === "AbortError") return;
       }
-      await navigator.clipboard.writeText(url);
-      setShareMsg(t("play.copied"));
+    }
+
+    // 2) 공유 시트가 없거나 실패한 경우 클립보드 복사
+    try {
+      await navigator.clipboard.writeText(copy.fullText);
+      setToast(t("share.copied"));
     } catch {
-      /* 사용자가 공유를 취소한 경우 등 */
+      setToast(t("share.copyFailed"));
     }
   }
 
@@ -420,10 +447,22 @@ export default function PlayClient({ id }: { id: string }) {
                   ? t("play.correctAnswer", { answer: outcome.answerName[lang] })
                   : t("play.answerHidden")}
               </p>
-              <p className="shrink-0 text-[26px] font-black leading-none text-brand">
-                {outcome.score.toLocaleString()}
-                <span className="ml-0.5 text-[13px] font-extrabold text-brand/70">P</span>
-              </p>
+              <div className="shrink-0 text-right">
+                <p className="text-[26px] font-black leading-none text-brand">
+                  {outcome.score.toLocaleString()}
+                  <span className="ml-0.5 text-[13px] font-extrabold text-brand/70">P</span>
+                </p>
+                <p className="mt-1 text-[10.5px] font-bold text-ink-soft/70">
+                  {t(
+                    tierFor({
+                      mode,
+                      isCorrect: outcome.isCorrect,
+                      score: outcome.score,
+                      distanceKm: outcome.distanceKm,
+                    })
+                  )}
+                </p>
+              </div>
             </div>
 
             {mode === "light" ? (
@@ -497,34 +536,23 @@ export default function PlayClient({ id }: { id: string }) {
               </div>
             ) : null}
 
-            <div className="mt-3 flex gap-2">
-              {guestLocked ? (
-                <Link
-                  href="/"
-                  className="flex flex-1 items-center justify-center gap-1 rounded-2xl border border-line bg-white py-3 text-[13px] font-bold text-ink"
-                >
-                  {t("play.home")}
-                </Link>
-              ) : (
-                <Link
-                  href={`/play/${nextSpot.id}`}
-                  className="flex flex-1 items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
-                >
-                  {t("play.next")}
-                  <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
-                </Link>
-              )}
+            <div className="mt-3 space-y-2">
               <button
                 type="button"
-                onClick={share}
-                className="flex items-center justify-center gap-1.5 rounded-2xl border border-line bg-white px-4 py-3 text-[13px] font-bold text-ink"
+                onClick={shareResult}
+                className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-brand py-3 text-[13.5px] font-extrabold text-white shadow-lg shadow-brand/25 transition active:scale-[0.99]"
               >
-                {t("play.share")}
+                <ShareIcon className="h-4 w-4" strokeWidth={2.2} />
+                {t("play.shareResult")}
               </button>
+              <Link
+                href={guestLocked ? "/" : `/play/${nextSpot.id}`}
+                className="flex w-full items-center justify-center gap-1 rounded-2xl border border-line bg-white py-2.5 text-[12.5px] font-bold text-ink"
+              >
+                {guestLocked ? t("play.home") : t("play.next")}
+                <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
+              </Link>
             </div>
-            {shareMsg ? (
-              <p className="mt-2 text-center text-[11px] text-ink-soft/70">{shareMsg}</p>
-            ) : null}
           </div>
         ) : null}
       </div>
@@ -533,6 +561,18 @@ export default function PlayClient({ id }: { id: string }) {
         <UsersIcon className="h-3.5 w-3.5" />
         {t("feed.by", { name: spot.uploader })}
       </p>
+
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[136px] z-50 flex justify-center px-6"
+        >
+          <p className="rounded-full bg-ink px-4 py-2.5 text-center text-[12.5px] font-semibold leading-snug text-white shadow-[0_10px_28px_rgba(20,20,43,0.32)]">
+            {toast}
+          </p>
+        </div>
+      ) : null}
     </main>
   );
 }

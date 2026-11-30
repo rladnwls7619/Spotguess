@@ -32,6 +32,8 @@ Node.js 20.9 이상 필요 (검증: Node 26.13.1 / npm 11.20.0).
 | 4지선다 자동 생성 | ✅ `lib/placePool.ts` 한/영 지명 177개 풀에서 오답 3개 + 무작위 순서, `🎲 보기 다시 뽑기`·`✏️ 보기 직접 수정` |
 | 정답 이름 자동 추천 | ✅ 지도 핀/EXIF GPS → `/api/reverse-geocode` (OpenStreetMap Nominatim 프록시, 무료·1초 간격·24시간 캐시) |
 | 랭킹 `/leaderboard` | ✅ 주간(`weekly_leaderboard`)·전체(`all_time_leaderboard`) 뷰 + 샘플 fallback |
+| 결과 공유 `/play/[id]` | ✅ 결과 카드의 **결과 공유하기** — 점수·티어·오차 + 경쟁심 자극 한/영 문구를 담아 `navigator.share`(모바일 공유 시트) → 실패/미지원 시 클립보드 복사 + 토스트 |
+| 공유 썸네일(OG) | ✅ `/play/[id]/opengraph-image` 동적 카드(문제 사진·제목·도전 문구, 1200×630) + 홈 `/opengraph-image`, `generateMetadata` 로 `og:title`·`og:description`·`twitter:card` 보강 |
 | DB 미설정/빈 상태 | ✅ 500 없이 샘플 문제·샘플 랭킹으로 동작 |
 
 ## Supabase 설정 (한 번만)
@@ -68,6 +70,7 @@ app/
   components/     Header, BottomDock(광고+탭), ModeDemo, MapBoard, PlayClient, SpotCard, AuthProvider ...
   lib/            supabase(클라이언트), db(조회·RPC·업로드), exif(GPS 파싱), image(EXIF 제거), placePool(4지선다 지명 풀), i18n, geo, spots
   public/         manifest.json, sw.js, 아이콘, 샘플 사진
+  assets/fonts/   OG 썸네일용 한글 폰트(Noto Sans KR, OFL) — satori 는 시스템 폰트를 쓰지 않음
   supabase/       schema.sql (표·뷰·함수·RLS·Storage 정책)
 ```
 

@@ -3,10 +3,12 @@ import type { ReactNode } from "react";
 import { AuthProvider } from "@/components/AuthProvider";
 import { LangProvider } from "@/components/LangProvider";
 import ServiceWorker from "@/components/ServiceWorker";
+import { siteUrl } from "@/lib/site";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
     default: "SpotGuess — 사진으로 떠나는 위치 추리 게임",
     template: "%s · SpotGuess",
@@ -15,6 +17,22 @@ export const metadata: Metadata = {
     "사진 한 장으로 세계를 여행하세요. 4지선다 라이트 모드와 지도 핀 고수 모드로 위치를 맞히고 랭킹을 올리는 위치 추리 소셜 게임.",
   applicationName: "SpotGuess",
   manifest: "/manifest.json",
+  // 공유 카드(og-image)는 app/opengraph-image.tsx, /play/[id] 는 같은 폴더의 라우트가 만든다.
+  openGraph: {
+    type: "website",
+    siteName: "SpotGuess",
+    locale: "ko_KR",
+    url: siteUrl(),
+    title: "SpotGuess — 당신의 눈썰미, 몇 티어일까요?",
+    description:
+      "이 사진, 어디일까요? 4지선다 100P · 지도 핀 1,000P. 한 장의 사진으로 친구와 붙어 보세요.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SpotGuess — 당신의 눈썰미, 몇 티어일까요?",
+    description:
+      "이 사진, 어디일까요? 4지선다 100P · 지도 핀 1,000P. 한 장의 사진으로 친구와 붙어 보세요.",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
