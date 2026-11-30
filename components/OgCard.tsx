@@ -46,6 +46,13 @@ function BrandChip({ tone = "light" }: { tone?: "light" | "dark" }) {
   );
 }
 
+/** 제목 길이에 따라 글자를 줄여 3줄 안에 들어가게 한다. */
+function titleFontSize(title: string): number {
+  if (title.length > 34) return 46;
+  if (title.length > 24) return 54;
+  return 62;
+}
+
 /** 문제 링크 공유용 카드: 사진 + 제목 + 도전 문구 */
 export function ChallengeOgCard({ title, image }: { title: string; image: string | null }) {
   return (
@@ -125,7 +132,7 @@ export function ChallengeOgCard({ title, image }: { title: string; image: string
           style={{
             display: "flex",
             marginTop: 12,
-            fontSize: 62,
+            fontSize: titleFontSize(title),
             lineHeight: 1.22,
             letterSpacing: -1.8,
             maxWidth: 1020,
