@@ -19,7 +19,9 @@ const ko = {
   "hero.title1": "이 사진,",
   "hero.title2": "어디일까요?",
   "hero.sub": "한 장의 사진으로 세계를 여행하세요. 맞히면 점수, 올리면 보너스.",
-  "hero.players": "오늘 {n}명이 참여했어요",
+  "hero.statsSpots": "지금 풀 수 있는 문제 {n}개",
+  "hero.statsPlays": "지금까지 {n}번의 도전",
+  "hero.freshStart": "첫 문제의 주인공이 되어 보세요",
   "hero.cta": "첫 문제 풀기",
 
   "demo.title": "플레이 방식 미리보기",
@@ -198,6 +200,14 @@ const ko = {
   "play.answerLabel": "정답",
   "play.mapNote": "지도를 움직여 확대·축소하고, 누르면 핀이 놓여요.",
 
+  "guest.gateTitle": "체험 2판을 모두 마쳤어요",
+  "guest.gateDesc": "로그인하면 점수가 랭킹에 저장되고, 정답과 지도 채점까지 이어서 즐길 수 있어요.",
+  "guest.signup": "회원가입",
+  "guest.login": "로그인",
+  "guest.remaining": "체험 {n}판 남았어요",
+  "guest.lastRoundNote": "로그인하면 이번 점수도 랭킹에 저장돼요.",
+  "guest.resultTitle": "이어서 하려면 로그인이 필요해요",
+
   "map.tilesFailed": "지도 타일을 불러오지 못했어요. 그래도 핀은 찍을 수 있어요.",
   "map.loadFailed": "지도를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
   "map.reset": "핀 지우기",
@@ -278,7 +288,9 @@ const en: Record<DictKey, string> = {
   "hero.title1": "Guess where",
   "hero.title2": "this photo is.",
   "hero.sub": "Travel the world one photo at a time. Guess it, score it, upload it for bonus points.",
-  "hero.players": "{n} players today",
+  "hero.statsSpots": "{n} spots ready to play",
+  "hero.statsPlays": "{n} plays so far",
+  "hero.freshStart": "Be the first to play",
   "hero.cta": "Play first round",
 
   "demo.title": "Preview both play modes",
@@ -456,6 +468,14 @@ const en: Record<DictKey, string> = {
   "play.wrong": "Not quite",
   "play.answerLabel": "Answer",
   "play.mapNote": "Move the map to zoom, tap to drop a pin.",
+
+  "guest.gateTitle": "You've used your 2 free rounds",
+  "guest.gateDesc": "Log in to save your score, see the answer, and keep playing with map scoring.",
+  "guest.signup": "Sign up",
+  "guest.login": "Log in",
+  "guest.remaining": "{n} free rounds left",
+  "guest.lastRoundNote": "Log in to save this score to the ranking.",
+  "guest.resultTitle": "Log in to keep playing",
 
   "map.tilesFailed": "Map tiles couldn't load. You can still drop a pin.",
   "map.loadFailed": "The map couldn't load. Please try again.",

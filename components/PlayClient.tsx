@@ -22,6 +22,7 @@ import {
   submitGuess,
   type GuessOutcome,
 } from "@/lib/db";
+import { GUEST_FREE_PLAYS, readGuestPlays, recordGuestPlay } from "@/lib/guest";
 
 type Mode = "light" | "map";
 
@@ -39,7 +40,8 @@ function errorKey(message: string): DictKey {
   if (text.includes("auth_required") || text.includes("not authenticated") || text.includes("jwt")) {
     return "play.needLoginForDb";
   }
-  if (text.includes("spot_not_found")) return "play.notFound";  if (
+  if (text.includes("spot_not_found")) return "play.notFound";
+  if (
     text.includes("does not exist") ||
     text.includes("schema cache") ||
     text.includes("could not find the function") ||
@@ -64,6 +66,7 @@ export default function PlayClient({ id }: { id: string }) {
   const [notice, setNotice] = useState<DictKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
+  const [guestPlays, setGuestPlays] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -104,6 +107,7 @@ export default function PlayClient({ id }: { id: string }) {
     setNotice(null);
     setSubmitting(false);
     setShareMsg("");
+    setGuestPlays(readGuestPlays());
   }, [id]);
 
   if (loadState === "loading") {
@@ -136,8 +140,12 @@ export default function PlayClient({ id }: { id: string }) {
     ? sampleSpots[(sampleSpots.findIndex((s) => s.id === id) + 1) % sampleSpots.length]
     : sampleSpots[0];
 
+  // 비로그인 체험: 기본 2판까지 정답·점수 피드백을 주고, 그다음 판부터 가입을 유도한다.
+  const guestRoundsLeft = Math.max(0, GUEST_FREE_PLAYS - guestPlays);
+  const guestLocked = !user && guestRoundsLeft === 0;
+
   async function handleSubmit() {
-    if (!spot || submitting || !canSubmit) return;
+    if (!spot || submitting || !canSubmit || guestLocked) return;
     setSubmitting(true);
     setNotice(null);
 
@@ -167,6 +175,7 @@ export default function PlayClient({ id }: { id: string }) {
           preview: false,
           sample: true,
         });
+        if (!user) setGuestPlays(recordGuestPlay());
         return;
       }
 
@@ -183,7 +192,17 @@ export default function PlayClient({ id }: { id: string }) {
 
       const result = await previewGuess(spot.id, dbMode, guessChoice, guessPin);
       if (result.outcome) {
-        setOutcome({ ...result.outcome, saved: false, preview: true, sample: false });
+        const next = { ...result.outcome };
+        // 체험 채점은 정답 이름을 서버가 내려주지 않는다.
+        // 맞힌 경우에는 고른 보기가 곧 정답이므로 보기 문구로 정답을 보여 준다.
+        if (!next.answerName && next.isCorrect && guessChoice !== null) {
+          next.answerName = {
+            ko: spot.choices.ko[guessChoice] ?? "",
+            en: spot.choices.en[guessChoice] ?? "",
+          };
+        }
+        setOutcome({ ...next, saved: false, preview: true, sample: false });
+        setGuestPlays(recordGuestPlay());
       } else {
         const key = errorKey(result.error ?? "");
         setNotice(key === "play.error" ? "play.needLoginForDb" : key);
@@ -228,7 +247,9 @@ export default function PlayClient({ id }: { id: string }) {
             className="object-cover"
           />
           <span className="absolute left-3 top-3 rounded-full bg-black/40 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-sm">
-            {t("feed.plays", { n: spot.playCount.toLocaleString() })}
+            {spot.source === "sample"
+              ? t("feed.sample")
+              : t("feed.plays", { n: spot.playCount.toLocaleString() })}
           </span>
         </div>
 
@@ -319,23 +340,54 @@ export default function PlayClient({ id }: { id: string }) {
               </div>
             )}
 
-            <button
-              type="button"
-              disabled={!canSubmit || submitting}
-              onClick={handleSubmit}
-              className="mt-4 w-full rounded-2xl bg-brand py-3.5 text-[14px] font-extrabold text-white shadow-lg shadow-brand/25 transition disabled:bg-line disabled:text-ink-soft/70 disabled:shadow-none active:scale-[0.99]"
-            >
-              {submitting ? t("play.submitting") : t("play.submit")}
-            </button>
+            {guestLocked ? (
+              <div className="mt-4 rounded-3xl bg-white p-4 ring-1 ring-line/70 shadow-[0_3px_14px_rgba(20,20,43,0.05)]">
+                <p className="text-[13.5px] font-extrabold text-ink">{t("guest.gateTitle")}</p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft/90">
+                  {t("guest.gateDesc")}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <Link
+                    href="/profile?tab=signup"
+                    className="flex flex-1 items-center justify-center rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
+                  >
+                    {t("guest.signup")}
+                  </Link>
+                  <Link
+                    href="/profile"
+                    className="flex flex-1 items-center justify-center rounded-2xl border border-brand/30 bg-brand-soft py-3 text-[13px] font-extrabold text-brand"
+                  >
+                    {t("guest.login")}
+                  </Link>
+                </div>
+                <Link
+                  href="/"
+                  className="mt-2 flex items-center justify-center py-1.5 text-[12px] font-bold text-ink-soft"
+                >
+                  {t("play.home")}
+                </Link>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={!canSubmit || submitting}
+                  onClick={handleSubmit}
+                  className="mt-4 w-full rounded-2xl bg-brand py-3.5 text-[14px] font-extrabold text-white shadow-lg shadow-brand/25 transition disabled:bg-line disabled:text-ink-soft/70 disabled:shadow-none active:scale-[0.99]"
+                >
+                  {submitting ? t("play.submitting") : t("play.submit")}
+                </button>
 
-            {!user ? (
-              <p className="mt-2 text-center text-[11px] text-ink-soft/70">
-                <Link href="/profile" className="font-bold text-brand underline underline-offset-2">
-                  {t("header.login")}
-                </Link>{" "}
-                · {t("play.previewNote")}
-              </p>
-            ) : null}
+                {!user ? (
+                  <p className="mt-2 text-center text-[11px] text-ink-soft/70">
+                    {t("guest.remaining", { n: guestRoundsLeft })} ·{" "}
+                    <Link href="/profile" className="font-bold text-brand underline underline-offset-2">
+                      {t("header.login")}
+                    </Link>
+                  </p>
+                ) : null}
+              </>
+            )}
           </>
         ) : notice ? (
           <div className="mt-4 rounded-3xl bg-white p-4 ring-1 ring-line/70">
@@ -420,14 +472,49 @@ export default function PlayClient({ id }: { id: string }) {
               </button>
             ) : null}
 
+            {!user && !outcome.saved ? (
+              <div className="mt-3 rounded-2xl border border-brand/25 bg-brand-soft p-3">
+                <p className="text-[12px] font-extrabold text-brand">
+                  {guestLocked ? t("guest.resultTitle") : t("guest.remaining", { n: guestRoundsLeft })}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
+                  {guestLocked ? t("guest.gateDesc") : t("guest.lastRoundNote")}
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <Link
+                    href="/profile?tab=signup"
+                    className="flex flex-1 items-center justify-center rounded-xl bg-brand py-2.5 text-[12.5px] font-extrabold text-white"
+                  >
+                    {t("guest.signup")}
+                  </Link>
+                  <Link
+                    href="/profile"
+                    className="flex flex-1 items-center justify-center rounded-xl border border-brand/30 bg-white py-2.5 text-[12.5px] font-extrabold text-brand"
+                  >
+                    {t("guest.login")}
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+
             <div className="mt-3 flex gap-2">
-              <Link
-                href={`/play/${nextSpot.id}`}
-                className="flex flex-1 items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
-              >
-                {t("play.next")}
-                <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
-              </Link>
+              {guestLocked ? (
+                <Link
+                  href="/profile?tab=signup"
+                  className="flex flex-1 items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
+                >
+                  {t("guest.signup")}
+                  <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
+                </Link>
+              ) : (
+                <Link
+                  href={`/play/${nextSpot.id}`}
+                  className="flex flex-1 items-center justify-center gap-1 rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
+                >
+                  {t("play.next")}
+                  <ChevronRightIcon className="h-4 w-4" strokeWidth={2.4} />
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={share}
@@ -438,15 +525,6 @@ export default function PlayClient({ id }: { id: string }) {
             </div>
             {shareMsg ? (
               <p className="mt-2 text-center text-[11px] text-ink-soft/70">{shareMsg}</p>
-            ) : null}
-
-            {outcome.preview ? (
-              <Link
-                href="/profile"
-                className="mt-3 flex items-center justify-center rounded-2xl border border-brand/30 bg-brand-soft py-3 text-[12.5px] font-extrabold text-brand"
-              >
-                {t("play.loginCta")}
-              </Link>
             ) : null}
           </div>
         ) : null}

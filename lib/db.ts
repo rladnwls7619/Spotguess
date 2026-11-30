@@ -139,6 +139,37 @@ export async function fetchSpotById(id: string): Promise<Spot | null> {
   return null;
 }
 
+export type PlatformStats = {
+  /** 공개된 DB 문제 수 */
+  spots: number;
+  /** 공개 문제들의 실제 참여 합계 (spots.play_count) */
+  plays: number;
+};
+
+/**
+ * 홈 화면에 보이는 플랫폼 수치.
+ *  - 참여자 수를 지어내지 않도록, anon 권한으로 읽을 수 있는 실제 값만 센다.
+ *  - 스키마/네트워크가 없으면 null 을 돌려주고 화면은 기본 문제 수만 표시한다.
+ */
+export async function fetchPlatformStats(): Promise<PlatformStats | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("spots")
+    .select("id,play_count")
+    .eq("is_published", true)
+    .limit(1000);
+
+  if (error || !Array.isArray(data)) return null;
+
+  const rows = data as unknown as Row[];
+  return {
+    spots: rows.length,
+    plays: rows.reduce((sum, row) => sum + Math.max(0, num(row, "play_count")), 0),
+  };
+}
+
 export type UserProfileRow = {
   id: string;
   nickname: string;

@@ -47,12 +47,16 @@ export default function SpotCard({ spot, index }: { spot: Spot; index: number })
         </div>
 
         <div className="absolute bottom-2.5 left-3 flex items-center gap-2 text-[11px] font-semibold text-white/95">
-          <span className="rounded-full bg-black/30 px-2 py-0.5 backdrop-blur-sm">
-            {t("feed.plays", { n: spot.playCount.toLocaleString() })}
-          </span>
-          <span className="rounded-full bg-black/30 px-2 py-0.5 backdrop-blur-sm">
-            {timeAgo}
-          </span>
+          {spot.source === "sample" ? null : (
+            <>
+              <span className="rounded-full bg-black/30 px-2 py-0.5 backdrop-blur-sm">
+                {t("feed.plays", { n: spot.playCount.toLocaleString() })}
+              </span>
+              <span className="rounded-full bg-black/30 px-2 py-0.5 backdrop-blur-sm">
+                {timeAgo}
+              </span>
+            </>
+          )}
         </div>
       </div>
 

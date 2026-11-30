@@ -81,6 +81,13 @@ export default function ProfilePage() {
     setNicknameDraft(profile?.nickname ?? "");
   }, [profile?.nickname]);
 
+  // /profile?tab=signup 으로 들어오면 회원가입 탭으로 바로 연다 (비로그인 체험 후 가입 유도).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested === "signup") setTab("signup");
+  }, []);
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;

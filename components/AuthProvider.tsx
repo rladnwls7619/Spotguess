@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { ensureProfile, fetchProfile, updateNickname, type UserProfileRow } from "@/lib/db";
+import { resetGuestPlays } from "@/lib/guest";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 
 type AuthResult = { error: string | null };
@@ -95,6 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       return;
     }
+    // 로그인했으니 비로그인 체험 횟수는 초기화한다.
+    resetGuestPlays();
     let alive = true;
     const meta = user?.user_metadata as Record<string, unknown> | undefined;
     const metaNickname = meta && typeof meta.nickname === "string" ? meta.nickname : "";

@@ -1,10 +1,33 @@
 "use client";
 
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useLang } from "./LangProvider";
-import { UsersIcon } from "./icons";
+import { PinIcon, UsersIcon } from "./icons";
+import { fetchPlatformStats, type PlatformStats } from "@/lib/db";
+import { sampleSpots } from "@/lib/spots";
 
 export default function Hero() {
   const { t } = useLang();
+  const [stats, setStats] = useState<PlatformStats | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPlatformStats()
+      .then((next) => {
+        if (alive) setStats(next);
+      })
+      .catch(() => {
+        /* 스키마/네트워크가 없으면 샘플 문제 수만 표시한다 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 실제 데이터만 표시한다: 공개 문제 수(DB) + 기본 문제 수, 그리고 실제 참여(play_count) 합계.
+  const playableSpots = (stats?.spots ?? 0) + sampleSpots.length;
+  const plays = stats?.plays ?? 0;
 
   return (
     <section className="relative overflow-hidden rounded-[26px] bg-[linear-gradient(150deg,#4B3BF0_0%,#3B2BD6_45%,#241A93_100%)] px-5 pb-4 pt-5 text-white shadow-[0_10px_30px_-12px_rgba(59,43,214,0.65)]">
@@ -31,24 +54,23 @@ export default function Hero() {
         {t("hero.sub")}
       </p>
 
-      <div className="mt-4 flex items-center gap-2">
-        <div className="flex -space-x-1.5">
-          {["A", "M", "K"].map((initial, i) => (
-            <span
-              key={initial}
-              className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#3B2BD6] text-[9px] font-extrabold text-ink ${
-                ["bg-accent", "bg-white", "bg-[#F9C97C]"][i]
-              }`}
-            >
-              {initial}
-            </span>
-          ))}
-        </div>
-        <p className="flex items-center gap-1 text-[11.5px] font-semibold text-white/80">
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        <p className="flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-[11.5px] font-semibold text-white/85">
+          <PinIcon className="h-3.5 w-3.5" />
+          {t("hero.statsSpots", { n: playableSpots })}
+        </p>
+        <p className="flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-[11.5px] font-semibold text-white/85">
           <UsersIcon className="h-3.5 w-3.5" />
-          {t("hero.players", { n: "1,284" })}
+          {plays > 0 ? t("hero.statsPlays", { n: plays.toLocaleString() }) : t("hero.freshStart")}
         </p>
       </div>
+
+      <Link
+        href={`/play/${sampleSpots[0].id}`}
+        className="mt-3.5 flex w-full items-center justify-center rounded-2xl bg-white py-3 text-[13.5px] font-extrabold text-brand shadow-sm transition active:scale-[0.99]"
+      >
+        {t("hero.cta")}
+      </Link>
     </section>
   );
 }
