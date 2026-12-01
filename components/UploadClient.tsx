@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
 import { useAuth } from "@/components/AuthProvider";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { useLang } from "@/components/LangProvider";
 import MapBoard from "@/components/MapBoard";
 import { CameraIcon, LocateIcon, PinIcon, ShieldIcon, UploadIcon } from "@/components/icons";
@@ -379,9 +380,12 @@ export default function UploadClient({ initialGeoHint }: { initialGeoHint: GeoHi
               <UploadIcon className="h-6 w-6" />
             </span>
             <p className="mt-3 text-[13.5px] font-bold text-ink">{t("upload.loginRequired")}</p>
+            <div className="mx-auto mt-3 max-w-[280px]">
+              <GoogleSignInButton />
+            </div>
             <Link
               href="/profile"
-              className="mt-3 inline-flex rounded-2xl bg-brand px-5 py-3 text-[13px] font-extrabold text-white"
+              className="mt-2 inline-flex rounded-2xl border border-line bg-white px-5 py-2.5 text-[12.5px] font-extrabold text-ink"
             >
               {t("upload.loginCta")}
             </Link>

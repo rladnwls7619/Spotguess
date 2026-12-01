@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 import ProfileLists from "@/components/ProfileLists";
 import { useAuth } from "@/components/AuthProvider";
 import { useLang } from "@/components/LangProvider";
@@ -251,7 +252,20 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-canvas p-1">
+              <div className="mt-4">
+                <GoogleSignInButton />
+                <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-soft/70">
+                  {t("auth.googleNote")}
+                </p>
+              </div>
+
+              <div className="my-4 flex items-center gap-3 text-[11px] font-semibold text-ink-soft/60">
+                <span className="h-px flex-1 bg-line" />
+                {t("auth.orDivider")}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <div className="mt-0 grid grid-cols-2 gap-1 rounded-2xl bg-canvas p-1">
                 {(["login", "signup"] as const).map((value) => (
                   <button
                     key={value}

@@ -67,6 +67,10 @@ begin
     case
       when char_length(coalesce(new.raw_user_meta_data ->> 'nickname', '')) between 2 and 20
         then new.raw_user_meta_data ->> 'nickname'
+      when char_length(coalesce(new.raw_user_meta_data ->> 'full_name', '')) between 2 and 20
+        then new.raw_user_meta_data ->> 'full_name'
+      when char_length(coalesce(new.raw_user_meta_data ->> 'name', '')) between 2 and 20
+        then new.raw_user_meta_data ->> 'name'
       else 'traveler_' || left(new.id::text, 6)
     end
   )

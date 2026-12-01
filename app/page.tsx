@@ -3,6 +3,7 @@ import Hero from "@/components/Hero";
 import ModeDemo from "@/components/ModeDemo";
 import HomeFeed from "@/components/HomeFeed";
 import BottomDock from "@/components/BottomDock";
+import SiteFooter from "@/components/SiteFooter";
 
 export default function HomePage() {
   return (
@@ -12,6 +13,7 @@ export default function HomePage() {
         <Hero />
         <ModeDemo />
         <HomeFeed />
+        <SiteFooter />
       </main>
       <BottomDock />
     </>

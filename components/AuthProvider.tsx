@@ -16,6 +16,39 @@ import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 
 type AuthResult = { error: string | null };
 
+/** DB 트리거가 만드는 자동 닉네임 형태(traveler_abc123). */
+const AUTO_NICKNAME_RE = /^traveler_[0-9a-f]{6}$/i;
+
+/** 닉네임으로 쓸 수 있는 문자열인지 정리한다 (2~20자). */
+function sanitizeNickname(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.replace(/\s+/g, " ").trim();
+  if (trimmed.length < 2) return "";
+  return trimmed.slice(0, 20);
+}
+
+/**
+ * 구글 등 외부 로그인은 nickname 메타데이터가 없을 수 있다.
+ * full_name → name → 이메일 앞부분 순으로 안전하게 닉네임을 만든다.
+ */
+export function nicknameFromUser(user: User | null): string {
+  if (!user) return "";
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const candidates: unknown[] = [
+    meta.nickname,
+    meta.full_name,
+    meta.name,
+    meta.preferred_username,
+    meta.user_name,
+    user.email ? user.email.split("@")[0] : "",
+  ];
+  for (const candidate of candidates) {
+    const name = sanitizeNickname(candidate);
+    if (name) return name;
+  }
+  return "";
+}
+
 type AuthContextValue = {
   configured: boolean;
   loading: boolean;
@@ -24,6 +57,7 @@ type AuthContextValue = {
   profile: UserProfileRow | null;
   displayName: string;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  signInWithGoogle: () => Promise<AuthResult>;
   signUp: (
     email: string,
     password: string,
@@ -87,6 +121,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // schema.sql 실행 전에 가입했거나 트리거가 없는 경우를 스스로 보정한다.
       await ensureProfile(id, fallbackName);
       row = await fetchProfile(id);
+    } else if (AUTO_NICKNAME_RE.test(row.nickname) && fallbackName) {
+      // 구글 로그인은 nickname 메타데이터가 없어 DB 트리거가 traveler_xxxxxx 로
+      // 프로필을 만들 수 있다. 이럴 때만 구글 이름/이메일 앞부분으로 한 번 바꿔 준다.
+      const result = await updateNickname(id, fallbackName);
+      if (result.ok) row = (await fetchProfile(id)) ?? row;
     }
     setProfile(row);
   }, []);
@@ -99,9 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 로그인했으니 비로그인 체험 횟수는 초기화한다.
     resetGuestPlays();
     let alive = true;
-    const meta = user?.user_metadata as Record<string, unknown> | undefined;
-    const metaNickname = meta && typeof meta.nickname === "string" ? meta.nickname : "";
-    void loadProfile(userId, metaNickname).then(() => {
+    void loadProfile(userId, nicknameFromUser(user)).then(() => {
       if (!alive) return;
     });
     return () => {
@@ -110,15 +147,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, loadProfile, user]);
 
   const refreshProfile = useCallback(async () => {
-    const meta = user?.user_metadata as Record<string, unknown> | undefined;
-    const metaNickname = meta && typeof meta.nickname === "string" ? meta.nickname : "";
-    await loadProfile(userId, metaNickname);
+    await loadProfile(userId, nicknameFromUser(user));
   }, [loadProfile, userId, user]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     const supabase = getSupabase();
     if (!supabase) return { error: "not_configured" };
     const { error } = await supabase.auth.signInWithPassword({ email, password });
+    return { error: error ? error.message : null };
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    const supabase = getSupabase();
+    if (!supabase) return { error: "not_configured" };
+    // 구글 OAuth 는 성공하면 브라우저가 accounts.google.com 으로 이동한다.
+    // 돌아올 곳은 지금 화면(없으면 /profile)이다.
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}${window.location.pathname === "/" ? "/profile" : window.location.pathname}`
+        : undefined;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        queryParams: { prompt: "select_account" },
+      },
+    });
     return { error: error ? error.message : null };
   }, []);
 
@@ -165,8 +219,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const displayName = useMemo(() => {
     if (profile?.nickname) return profile.nickname;
-    const meta = user?.user_metadata as Record<string, unknown> | undefined;
-    if (meta && typeof meta.nickname === "string" && meta.nickname) return meta.nickname;
+    const fromUser = nicknameFromUser(user);
+    if (fromUser) return fromUser;
     if (user?.email) return user.email.split("@")[0];
     return "";
   }, [profile, user]);
@@ -180,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       displayName,
       signIn,
+      signInWithGoogle,
       signUp,
       signOut,
       refreshProfile,
@@ -192,6 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       displayName,
       signIn,
+      signInWithGoogle,
       signUp,
       signOut,
       refreshProfile,

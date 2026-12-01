@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
+import GoogleSignInButton from "./GoogleSignInButton";
 import { useLang } from "./LangProvider";
 import { ChevronRightIcon, ShareIcon, UsersIcon } from "./icons";
 import MapBoard from "./MapBoard";
@@ -373,7 +374,10 @@ export default function PlayClient({ id }: { id: string }) {
                 <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft/90">
                   {t("guest.gateDesc")}
                 </p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3">
+                  <GoogleSignInButton variant="compact" />
+                </div>
+                <div className="mt-2 flex gap-2">
                   <Link
                     href="/profile?tab=signup"
                     className="flex flex-1 items-center justify-center rounded-2xl bg-brand py-3 text-[13px] font-extrabold text-white"
@@ -519,6 +523,9 @@ export default function PlayClient({ id }: { id: string }) {
                 <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
                   {guestLocked ? t("guest.gateDesc") : t("guest.lastRoundNote")}
                 </p>
+                <div className="mt-2">
+                  <GoogleSignInButton variant="compact" />
+                </div>
                 <div className="mt-2 flex gap-2">
                   <Link
                     href="/profile?tab=signup"
