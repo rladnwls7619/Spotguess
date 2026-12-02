@@ -290,6 +290,173 @@ export const sampleSpots: Spot[] = [
     minutesAgo: 0,
     source: "sample",
   },
+  {
+    id: "gamcheon-busan",
+    image: "/spots/gamcheon.jpg",
+    title: {
+      ko: "언덕을 타고 붙은 색색의 집들",
+      en: "Colourful houses stacked up a hillside",
+    },
+    teaser: {
+      ko: "계단 골목 사이로 벽화가 이어지는 산비탈 마을",
+      en: "A hillside village of stairways and painted walls",
+    },
+    answer: {
+      lat: 35.0974,
+      lng: 129.0106,
+      name: { ko: "감천문화마을, 부산", en: "Gamcheon Culture Village, Busan" },
+    },
+    choices: {
+      ko: ["북촌한옥마을, 서울", "전주 한옥마을, 전주", "감천문화마을, 부산", "이화벽화마을, 서울"],
+      en: [
+        "Bukchon Hanok Village, Seoul",
+        "Jeonju Hanok Village, Jeonju",
+        "Gamcheon Culture Village, Busan",
+        "Ihwa Mural Village, Seoul",
+      ],
+    },
+    correctIndex: 2,
+    playCount: 0,
+    uploader: "SpotGuess",
+    difficulty: "normal",
+    minutesAgo: 0,
+    source: "sample",
+  },
+  {
+    id: "seongsan-jeju",
+    image: "/spots/seongsan.jpg",
+    title: {
+      ko: "바다를 등진 초록 봉우리",
+      en: "A green peak with the sea at its back",
+    },
+    teaser: {
+      ko: "성벽처럼 깎인 절벽 위로 풀밭이 이어진 봉우리",
+      en: "A grassy peak ringed by cliff-like walls",
+    },
+    answer: {
+      lat: 33.4586,
+      lng: 126.9425,
+      name: { ko: "성산일출봉, 제주", en: "Seongsan Ilchulbong, Jeju" },
+    },
+    choices: {
+      ko: ["새별오름, 제주", "성산일출봉, 제주", "용눈이오름, 제주", "다랑쉬오름, 제주"],
+      en: ["Saebyeol Oreum, Jeju", "Seongsan Ilchulbong, Jeju", "Yongnuni Oreum, Jeju", "Darangshi Oreum, Jeju"],
+    },
+    correctIndex: 1,
+    playCount: 0,
+    uploader: "SpotGuess",
+    difficulty: "normal",
+    minutesAgo: 0,
+    source: "sample",
+  },
+  {
+    id: "cheomseongdae-gyeongju",
+    image: "/spots/cheomseongdae.jpg",
+    title: {
+      ko: "돌을 다듬어 쌓은 병 모양 탑",
+      en: "A bottle-shaped tower of cut stones",
+    },
+    teaser: {
+      ko: "넓은 들판 가운데 홀로 선 곡선의 석조 구조물",
+      en: "A curved stone tower standing alone in a wide field",
+    },
+    answer: {
+      lat: 35.8347,
+      lng: 129.219,
+      name: { ko: "첨성대, 경주", en: "Cheomseongdae, Gyeongju" },
+    },
+    choices: {
+      ko: ["석빙고, 경주", "분황사 모전석탑, 경주", "미륵사지 석탑, 익산", "첨성대, 경주"],
+      en: ["Seokbinggo, Gyeongju", "Bunhwangsa Stone Pagoda, Gyeongju", "Mireuksa Pagoda, Iksan", "Cheomseongdae, Gyeongju"],
+    },
+    correctIndex: 3,
+    playCount: 0,
+    uploader: "SpotGuess",
+    difficulty: "normal",
+    minutesAgo: 0,
+    source: "sample",
+  },
+  {
+    id: "fushimi-inari-kyoto",
+    image: "/spots/fushimi.jpg",
+    title: {
+      ko: "끝없이 이어지는 주홍빛 문",
+      en: "Endless gates of vermilion",
+    },
+    teaser: {
+      ko: "산길을 따라 빽빽하게 세워진 주홍 기둥",
+      en: "Vermilion pillars crowding a mountain path",
+    },
+    answer: {
+      lat: 34.9671,
+      lng: 135.7727,
+      name: { ko: "후시미이나리, 교토", en: "Fushimi Inari Taisha, Kyoto" },
+    },
+    choices: {
+      ko: ["후시미이나리, 교토", "기요미즈데라, 교토", "이쓰쿠시마 신사, 히로시마", "센소지, 도쿄"],
+      en: ["Fushimi Inari Taisha, Kyoto", "Kiyomizu-dera, Kyoto", "Itsukushima Shrine, Hiroshima", "Senso-ji, Tokyo"],
+    },
+    correctIndex: 0,
+    playCount: 0,
+    uploader: "SpotGuess",
+    difficulty: "normal",
+    minutesAgo: 0,
+    source: "sample",
+  },
+  {
+    id: "tower-bridge-london",
+    image: "/spots/towerbridge.jpg",
+    title: {
+      ko: "두 첨탑을 잇는 다리",
+      en: "A bridge between two towers",
+    },
+    teaser: {
+      ko: "강 위로 가운데가 들려 올라가는 석조 다리",
+      en: "A stone bridge whose middle lifts over the river",
+    },
+    answer: {
+      lat: 51.5055,
+      lng: -0.0754,
+      name: { ko: "타워브리지, 런던", en: "Tower Bridge, London" },
+    },
+    choices: {
+      ko: ["런던브리지, 런던", "웨스트민스터브리지, 런던", "타워브리지, 런던", "밀레니엄브리지, 런던"],
+      en: ["London Bridge, London", "Westminster Bridge, London", "Tower Bridge, London", "Millennium Bridge, London"],
+    },
+    correctIndex: 2,
+    playCount: 0,
+    uploader: "SpotGuess",
+    difficulty: "easy",
+    minutesAgo: 0,
+    source: "sample",
+  },
+  {
+    id: "wat-arun-bangkok",
+    image: "/spots/watarun.jpg",
+    title: {
+      ko: "강 건너 빛나는 사원의 첨탑",
+      en: "A temple spire glowing across the river",
+    },
+    teaser: {
+      ko: "나룻배가 오가는 강가에 솟은 장식된 탑",
+      en: "An ornate tower on a river busy with boats",
+    },
+    answer: {
+      lat: 13.7437,
+      lng: 100.4887,
+      name: { ko: "왓아룬, 방콕", en: "Wat Arun, Bangkok" },
+    },
+    choices: {
+      ko: ["왓포, 방콕", "왓아룬, 방콕", "왓프라깨우, 방콕", "왓트라이밋, 방콕"],
+      en: ["Wat Pho, Bangkok", "Wat Arun, Bangkok", "Wat Phra Kaew, Bangkok", "Wat Traimit, Bangkok"],
+    },
+    correctIndex: 1,
+    playCount: 0,
+    uploader: "SpotGuess",
+    difficulty: "normal",
+    minutesAgo: 0,
+    source: "sample",
+  },
 ];
 
 export function getSpot(id: string): Spot | undefined {
