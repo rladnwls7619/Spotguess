@@ -5,7 +5,7 @@ import { faqItems } from "@/lib/content";
 export const metadata: Metadata = {
   title: "자주 묻는 질문",
   description:
-    "SpotGuess 자주 묻는 질문 14가지: 무료 여부, 로그인 없이 플레이, 정답 공개 시점, 사진 EXIF 제거, 문제·계정 삭제, 사진 저작권, 신고, 랭킹 초기화, 광고와 쿠키.",
+    "SpotGuess 자주 묻는 질문 15가지: 무료 여부, 로그인 없이 플레이, 정답 공개 시점, 사진 EXIF 제거, 문제·계정 삭제, 사진 저작권, 신고, 랭킹 초기화, 광고와 쿠키.",
   alternates: { canonical: "/faq" },
   openGraph: { title: "SpotGuess 자주 묻는 질문", url: "/faq" },
 };

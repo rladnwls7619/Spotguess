@@ -16,8 +16,8 @@ export default function FaqPage() {
   const title = lang === "ko" ? "자주 묻는 질문" : "Frequently asked questions";
   const sub =
     lang === "ko"
-      ? "계정, 사진, 점수, 광고에 대해 가장 많이 받은 질문 14가지"
-      : "14 questions we get most about accounts, photos, scores and ads";
+      ? "계정, 사진, 점수, 광고에 대해 가장 많이 받은 질문 15가지"
+      : "15 questions we get most about accounts, photos, scores and ads";
   const more =
     lang === "ko"
       ? "찾는 답이 없나요? 문의 페이지로 알려 주시면 답장드립니다."
