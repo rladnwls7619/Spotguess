@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import SiteFooter from "@/components/SiteFooter";
 import { useAuth } from "@/components/AuthProvider";
 import { useLang } from "@/components/LangProvider";
 import { TrophyIcon } from "@/components/icons";
+import { rankingNotes } from "@/lib/content";
 import { fetchLeaderboard } from "@/lib/db";
 import type { DictKey } from "@/lib/i18n";
 import { weeklyLeaderboard, type LeaderRow } from "@/lib/spots";
@@ -17,7 +20,7 @@ function levelKey(level: string): DictKey {
 }
 
 export default function LeaderboardPage() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const { user } = useAuth();
   const [tab, setTab] = useState<"weekly" | "all">("weekly");
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
@@ -153,6 +156,44 @@ export default function LeaderboardPage() {
             {isSample ? t("rank.sample") : t("rank.soon")}
           </p>
         </div>
+
+        {/* 기록이 적어도 화면이 비어 보이지 않도록, 규칙과 티어 설명을 서버에서 함께 렌더한다. */}
+        <section className="mt-4 space-y-2.5">
+          {rankingNotes.map((note, i) => (
+            <article key={i} className="rounded-2xl bg-white p-4 ring-1 ring-line/70">
+              <h2 className="text-[13px] font-extrabold text-ink">{note.title[lang]}</h2>
+              <div className="mt-1.5 space-y-1.5">
+                {note.body.map((line, j) => (
+                  <p key={j} className="text-[12px] leading-[1.75] text-ink-soft">
+                    {line[lang]}
+                  </p>
+                ))}
+              </div>
+            </article>
+          ))}
+          <div className="flex flex-wrap gap-1.5">
+            <Link
+              href="/how-to-play"
+              className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-ink-soft ring-1 ring-line"
+            >
+              {t("footer.howToPlay")}
+            </Link>
+            <Link
+              href="/spots"
+              className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-ink-soft ring-1 ring-line"
+            >
+              {t("footer.spots")}
+            </Link>
+            <Link
+              href="/faq"
+              className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-ink-soft ring-1 ring-line"
+            >
+              {t("footer.faq")}
+            </Link>
+          </div>
+        </section>
+
+        <SiteFooter />
       </main>
       <BottomDock />
     </>

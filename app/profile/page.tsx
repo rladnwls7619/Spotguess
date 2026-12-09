@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import SiteFooter from "@/components/SiteFooter";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import ProfileLists from "@/components/ProfileLists";
 import { useAuth } from "@/components/AuthProvider";
@@ -403,6 +404,8 @@ export default function ProfilePage() {
             </button>
           </div>
         </div>
+
+        <SiteFooter />
       </main>
       <BottomDock />
     </>

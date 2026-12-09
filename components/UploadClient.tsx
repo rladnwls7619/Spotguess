@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import SiteFooter from "@/components/SiteFooter";
 import { useAuth } from "@/components/AuthProvider";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { useLang } from "@/components/LangProvider";
@@ -795,6 +796,8 @@ export default function UploadClient({ initialGeoHint }: { initialGeoHint: GeoHi
             <p className="text-center text-[10.5px] text-ink-soft/60">{t("upload.exifNote")}</p>
           </div>
         )}
+
+        <SiteFooter />
       </main>
       <BottomDock />
     </>

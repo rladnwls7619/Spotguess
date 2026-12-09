@@ -2,6 +2,7 @@
 
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
+import SiteFooter from "@/components/SiteFooter";
 import { useLang } from "@/components/LangProvider";
 
 const CONTACT = "rladnwls7619@gmail.com";
@@ -156,8 +157,10 @@ export default function PrivacyPage() {
             </section>
           ))}
         </div>
+
+        <SiteFooter />
       </main>
-      <BottomDock />
+      <BottomDock withAd />
     </>
   );
 }

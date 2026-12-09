@@ -18,7 +18,6 @@ import {
 import type { DictKey } from "@/lib/i18n";
 import { getSpot, sampleSpots, type Spot } from "@/lib/spots";
 import {
-  fetchSpotById,
   previewGuess,
   submitGuess,
   type GuessOutcome,
@@ -55,12 +54,11 @@ function errorKey(message: string): DictKey {
   return "play.error";
 }
 
-export default function PlayClient({ id }: { id: string }) {
+export default function PlayClient({ id, initialSpot }: { id: string; initialSpot: Spot }) {
   const { lang, t } = useLang();
   const { user, refreshProfile } = useAuth();
 
-  const [spot, setSpot] = useState<Spot | null>(null);
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "missing">("loading");
+  const spot: Spot = initialSpot;
   const [mode, setMode] = useState<Mode>("light");
   const [choice, setChoice] = useState<number | null>(null);
   const [pin, setPin] = useState<LatLng | null>(null);
@@ -69,37 +67,6 @@ export default function PlayClient({ id }: { id: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState("");
   const [guestPlays, setGuestPlays] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    setLoadState("loading");
-    setSpot(null);
-
-    const local = getSpot(id);
-    if (local) {
-      setSpot(local);
-      setLoadState("ready");
-      return;
-    }
-
-    fetchSpotById(id)
-      .then((row) => {
-        if (!alive) return;
-        if (row) {
-          setSpot(row);
-          setLoadState("ready");
-        } else {
-          setLoadState("missing");
-        }
-      })
-      .catch(() => {
-        if (alive) setLoadState("missing");
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, [id]);
 
   useEffect(() => {
     if (!toast) return;
@@ -118,28 +85,7 @@ export default function PlayClient({ id }: { id: string }) {
     setGuestPlays(readGuestPlays());
   }, [id]);
 
-  if (loadState === "loading") {
-    return (
-      <main className="px-4 pb-[168px] pt-4">
-        <div className="aspect-[4/3] w-full animate-pulse rounded-3xl bg-white" />
-        <p className="mt-4 text-center text-[12px] text-ink-soft/70">{t("play.loading")}</p>
-      </main>
-    );
-  }
-
-  if (loadState === "missing" || !spot) {
-    return (
-      <main className="px-4 pb-[168px] pt-16 text-center">
-        <p className="text-[15px] font-bold text-ink">{t("play.notFound")}</p>
-        <Link
-          href="/"
-          className="mt-4 inline-flex rounded-2xl bg-brand px-5 py-3 text-[13px] font-extrabold text-white"
-        >
-          {t("play.home")}
-        </Link>
-      </main>
-    );
-  }
+  if (!spot) return null;
 
   const options = spot.choices[lang];
   const canSubmit = mode === "light" ? choice !== null : pin !== null;

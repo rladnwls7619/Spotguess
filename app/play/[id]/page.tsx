@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
 import PlayClient from "@/components/PlayClient";
+import SpotBrief from "@/components/SpotBrief";
 import { fetchSpotById } from "@/lib/db";
 import { getSpot, type Spot } from "@/lib/spots";
 import { siteUrl } from "@/lib/site";
 
 type PageProps = { params: Promise<{ id: string }> };
 
+/**
+ * 문제를 서버에서 먼저 찾는다.
+ *  - 샘플 문제는 lib/spots 에서 바로, DB 문제는 Supabase 에서 한 번.
+ *  - 없으면 notFound() 로 진짜 HTTP 404 를 돌려준다(예전엔 200 + 안내 문구였다).
+ */
 async function loadSpot(id: string): Promise<Spot | null> {
   const local = getSpot(id);
   if (local) return local;
@@ -30,9 +37,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!spot) {
     return {
       title: "문제를 찾을 수 없어요",
-      description: "SpotGuess 에서 다른 사진으로 도전해 보세요.",
       robots: { index: false, follow: false },
-      alternates: { canonical: `/play/${id}` },
     };
   }
 
@@ -62,11 +67,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PlayPage({ params }: PageProps) {
   const { id } = await params;
+  const spot = await loadSpot(id);
+  if (!spot) notFound();
 
   return (
     <>
       <Header back />
-      <PlayClient id={id} />
+      <PlayClient id={id} initialSpot={spot} />
+      {/* 크롤러와 처음 온 사람이 읽을 수 있는 문제 소개 (정답은 넣지 않는다) */}
+      <SpotBrief spot={spot} />
       <BottomDock />
     </>
   );

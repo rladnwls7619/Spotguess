@@ -70,6 +70,14 @@ export default function SpotCard({ spot, index }: { spot: Spot; index: number })
           <p className="mt-0.5 truncate text-[10.5px] text-ink-soft/60">
             {t("feed.by", { name: spot.uploader })}
           </p>
+          {spot.source === "sample" ? (
+            <Link
+              href={`/spots/${spot.id}`}
+              className="mt-0.5 inline-flex text-[10.5px] font-bold text-brand/80 underline underline-offset-2"
+            >
+              {t("card.guide")}
+            </Link>
+          ) : null}
         </div>
         <Link
           href={`/play/${spot.id}`}
