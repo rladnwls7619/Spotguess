@@ -77,7 +77,7 @@ export default async function PlayPage({ params }: PageProps) {
       <PlayClient id={id} initialSpot={spot} />
       {/* 크롤러와 처음 온 사람이 읽을 수 있는 문제 소개 (정답은 넣지 않는다) */}
       <SpotBrief spot={spot} />
-      <div className="px-4 pb-2">
+      <div className="px-4 pb-[96px]">
         <SiteFooter />
       </div>
       <BottomDock />

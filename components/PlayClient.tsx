@@ -209,7 +209,7 @@ export default function PlayClient({ id, initialSpot }: { id: string; initialSpo
   }
 
   return (
-    <main className="pb-[168px]">
+    <main className="pb-2">
       <div className="px-4 pt-3">
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl ring-1 ring-line/70">
           <Image
