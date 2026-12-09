@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import BottomDock from "@/components/BottomDock";
 import PlayClient from "@/components/PlayClient";
 import SpotBrief from "@/components/SpotBrief";
+import SiteFooter from "@/components/SiteFooter";
 import { fetchSpotById } from "@/lib/db";
 import { getSpot, type Spot } from "@/lib/spots";
 import { siteUrl } from "@/lib/site";
@@ -76,6 +77,9 @@ export default async function PlayPage({ params }: PageProps) {
       <PlayClient id={id} initialSpot={spot} />
       {/* 크롤러와 처음 온 사람이 읽을 수 있는 문제 소개 (정답은 넣지 않는다) */}
       <SpotBrief spot={spot} />
+      <div className="px-4 pb-2">
+        <SiteFooter />
+      </div>
       <BottomDock />
     </>
   );
