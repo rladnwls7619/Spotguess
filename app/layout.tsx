@@ -46,6 +46,12 @@ export const metadata: Metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   formatDetection: { telephone: false },
+  // 네이버 서치어드바이저 소유 확인용 (루트 / 의 <head>에 meta 태그로 출력)
+  verification: {
+    other: {
+      "naver-site-verification": "5d20b7c534ab05bfe74044370019e686441d121a",
+    },
+  },
 };
 
 export const viewport: Viewport = {
